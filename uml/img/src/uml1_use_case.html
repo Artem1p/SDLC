@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><script src="uml.js"></script></head>
+<body data-size="1680x940"><script>
+initUml(1680, 940, 'uc', 'FlowerBox — Диаграмма вариантов использования (UML 2.5)');
+
+// Граница системы
+el('rect', { x: 310, y: 54, width: 1060, height: 856, rx: 4, fill: '#fafafa', stroke: '#333', 'stroke-width': 1.6 });
+text(840, 78, 'Система FlowerBox (Android-приложение + Сервер магазина)', { cls: 'hdr', anchor: 'middle' });
+
+// Актёры слева (обобщение: Гость и Постоянный клиент -> Покупатель)
+const aGuest = actor(120, 175, 'Гость', '(без входа)');
+const aBuyer = actor(120, 440, 'Покупатель', '(авторизованный)');
+const aLoyal = actor(120, 720, 'Постоянный\nклиент');
+
+// Обобщение актёров (пустой треугольник к базовой роли Покупатель)
+link(`M${aGuest.x},${aGuest.y + 82} V${aBuyer.t - 4}`, { head: 'tri' });
+link(`M${aLoyal.x},${aLoyal.t - 4} V${aBuyer.y + 82}`, { head: 'tri' });
+
+// Актёры справа
+const aTg = actor(1530, 320, 'Telegram\nBot API', '(внешний сервис)');
+const aTimer = actor(1530, 560, 'Время\n(Таймер)', '(09:00 / триггер)');
+const aFlorist = actor(1530, 775, 'Флорист', '(панель сервера)');
+
+// Прецеденты (овалы)
+const uc1  = usecase(540, 155, 165, 36, 'UC-01: Просмотр каталога\nи карточки букета');
+const uc2  = usecase(540, 265, 165, 36, 'UC-02: Сборка букета\nв конструкторе');
+const uc3  = usecase(1070, 310, 165, 36, 'UC-03: Аутентификация\n(телефон + пароль)');
+const uc3a = usecase(1070, 175, 155, 34, 'UC-03a: Вход по коду\nиз Telegram');
+const uc4  = usecase(540, 435, 165, 38, 'UC-04: Оформление заказа\n(серверный пересчёт)');
+const uc4a = usecase(1070, 465, 155, 34, 'UC-04a: Применение\nпромокода');
+const uc5  = usecase(540, 590, 165, 36, 'UC-05: Отслеживание\nстатуса заказа');
+const uc5a = usecase(1070, 610, 155, 34, 'UC-05a: Чат поддержки\nи отзывы');
+const uc6  = usecase(540, 740, 165, 36, 'UC-06: Напоминание\nо важной дате');
+const uc7  = usecase(1070, 795, 175, 38, 'UC-07: Управление каталогом,\nцветами и заказами');
+
+// Связи коммуникации (сплошные со стрелкой от инициатора)
+link(`M${aGuest.r},${aGuest.y - 4} L${uc1.l},${uc1.cy}`, { head: 'open' });
+link(`M${aGuest.r},${aGuest.y + 8} L${uc2.l},${uc2.cy}`, { head: 'open' });
+link(`M${aBuyer.r},${aBuyer.y - 12} L${uc4.l},${uc4.cy}`, { head: 'open' });
+link(`M${aBuyer.r},${aBuyer.y + 8} L${uc5.l},${uc5.cy}`, { head: 'open' });
+link(`M${aLoyal.r},${aLoyal.y} L${uc6.l},${uc6.cy}`, { head: 'open' });
+
+// Справа: Флорист, Таймер, Telegram
+link(`M${aFlorist.l},${aFlorist.y} L${uc7.r},${uc7.cy}`, { head: 'open' });
+link(`M${aTimer.l},${aTimer.y + 10} L${uc6.r},${uc6.cy - 6}`, { head: 'open' });
+link(`M${uc3a.r},${uc3a.cy + 10} L${aTg.l},${aTg.y - 12}`, { head: 'open' });
+link(`M${uc7.r},${uc7.cy - 18} L${aTg.l},${aTg.y + 4}`, { head: 'open' });
+
+// Связи <<include>> (пунктир от базового к включаемому)
+link(`M${uc4.r},${uc4.cy - 12} L${uc3.l},${uc3.cy + 8}`, { dash: true, head: 'open', label: '«include»', lcls: 'stereo', lx: 805, ly: 356 });
+link(`M${uc6.cx - 120},${uc6.t - 2} C340,620 340,280 ${uc1.cx - 120},${uc1.b + 2}`, { dash: true, head: 'open', label: '«include»', lcls: 'stereo', lx: 352, ly: 510 });
+
+// Связи <<extend>> (пунктир от расширяющего к базовому)
+link(`M${uc3a.cx},${uc3a.b} V${uc3.t}`, { dash: true, head: 'open', label: '«extend»', lcls: 'stereo', lx: 1112, ly: 244 });
+link(`M${uc4a.l},${uc4a.cy} L${uc4.r},${uc4.cy + 12}`, { dash: true, head: 'open', label: '«extend»', lcls: 'stereo', lx: 805, ly: 472 });
+link(`M${uc5a.l},${uc5a.cy} L${uc5.r},${uc5.cy + 6}`, { dash: true, head: 'open', label: '«extend»', lcls: 'stereo', lx: 805, ly: 588 });
+
+// Легенда внизу
+text(330, 892, 'Сплошная стрелка — коммуникация;  пустой треугольник — обобщение актёров;  пунктир «include» / «extend» — включение и расширение.', { cls: 'small' });
+</script></body></html>

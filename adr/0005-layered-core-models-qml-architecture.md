@@ -63,4 +63,5 @@ informed: Заказчик (владелец магазина FlowerBox)
 ## Дополнительная информация
 
 * Затронутые требования SRS: `REQ-FUNC-005`, `REQ-FUNC-006`, `REQ-FUNC-007`, `REQ-FUNC-017`, `REQ-INT-002`, `REQ-PERF-001`.
-* Затронутые элементы SDD: `VIEW-01` (Композиция), `VIEW-02` (Логическая архитектура), `VIEW-04` (`BouquetLayout::buildMosaic`).
+* Затронутые элементы SDD: `VIEW-01` (Композиция), `VIEW-02` (Логическая архитектура), `VIEW-04` (`BouquetLayout::buildMosaic`), `VIEW-07` (`Activity Diagram`), `VIEW-09` (`Sequence Diagram`).
+* **Механизм построения и динамических связей (дополнение ЛР № 5):** в диаграмме активности [`uml/img/uml2_activity.png`](../uml/img/uml2_activity.png) и диаграмме последовательности [`uml/img/uml4_sequence.png`](../uml/img/uml4_sequence.png) разделение слоёв выражено явным разграничением ответственности объектов: `:CheckoutPage` (слой QML) инициирует локальную самопроверку `validate(form)` через синхронный вызов `fb::Validation` (`src/core`) ещё до обращения к сети, а затем делегирует транспортную отправку объекту `:ApiClient` (`src/net`). В конструкторе `BouquetBuilder` цикл проверки правила `EnoughPaper` и ветвление `[kinds >= 2]` исполняются целиком в C++17 ядре без сетевых вызовов, обеспечивая реактивное обновление QML через сигналы `NOTIFY changed`.

@@ -1,0 +1,25 @@
+@startuml FlowerBox_StateMachine
+title state machine OrderLifecycle — Жизненный цикл заказа FlowerBox
+skinparam shadowing false
+
+[*] --> Draft : addItem()
+
+state Draft {
+  Draft : entry / calcClientTotal()
+  Draft : do / редактирование корзины и формы
+}
+
+Draft --> Validating : confirmOrder() [fieldsValid]
+Validating --> RejectedPriceConflict : http409 / priceChanged
+RejectedPriceConflict --> Draft : refreshCatalog()
+
+Validating --> Accepted : http200 [serverTotal == clientTotal]\n/ persistAtomic()
+Accepted --> Assembled : setStatus(assembled)\n/ notifyTelegram("Собран")
+Assembled --> Delivering : setStatus(delivering)\n/ notifyTelegram("В пути")
+Delivering --> Handed : setStatus(handed)\n/ notifyTelegram("Вручён")
+
+Accepted --> Cancelled : cancelByFlorist()\n/ persistAtomic()
+
+Handed --> [*]
+Cancelled --> [*]
+@enduml

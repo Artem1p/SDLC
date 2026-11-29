@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><script src="uml.js"></script></head>
+<body data-size="1680x1120"><script>
+initUml(1680, 1120, 'act', 'FlowerBox — Выбор/сборка букета и оформление заказа (UML 2.5 Activity Diagram)');
+
+// Старт и выбор способа
+startDot(840, 74);
+const dMode = diamond(840, 134, 20);
+link(`M840,84 V${dMode.t}`, { head: 'open' });
+
+// Левая ветка: готовый букет
+const aCat = action(170, 194, 330, 52, 'Открыть каталог\n(поиск, фильтры, сортировка)');
+const aCard = action(170, 294, 330, 52, 'Открыть карточку букета\n(размер S/M/L, дополнения)');
+link(`M${dMode.l},134 H335 V${aCat.y}`, { head: 'open', label: '[готовый из каталога]', lcls: 'guard', lx: 560, ly: 124 });
+link(`M335,${aCat.b} V${aCard.y}`, { head: 'open' });
+
+// Правая ветка: конструктор букета
+const aFlw = action(1060, 184, 340, 52, 'Выбрать виды цветов и кол-во (1..51)\n+ обновить мозаику «вид сверху» (< 5 мс)');
+link(`M${dMode.r},134 H1230 V${aFlw.y}`, { head: 'open', label: '[собрать свой в конструкторе]', lcls: 'guard', lx: 1060, ly: 124 });
+
+const dKinds = diamond(1230, 286, 18);
+link(`M1230,${aFlw.b} V${dKinds.t}`, { head: 'open' });
+
+const aArr = action(1355, 332, 260, 48, 'Выбрать расположение\n(mix / center / sides / rows)');
+link(`M${dKinds.r},286 H1485 V${aArr.y}`, { head: 'open', label: '[kinds >= 2]', lcls: 'guard', lx: 1410, ly: 276 });
+
+const aPack = action(1060, 412, 340, 52, 'Выбрать упаковку и цвет\n(бумага / корзина / коробка S..XL)');
+link(`M1230,${dKinds.b} V${aPack.y}`, { head: 'open', label: '[монобукет]', lcls: 'guard', lx: 1180, ly: 364 });
+link(`M1485,${aArr.b} V438 H${aPack.r}`, { head: 'open' });
+
+const dPack = diamond(1230, 514, 18);
+link(`M1230,${aPack.b} V${dPack.t}`, { head: 'open' });
+// Петля назад, если EnoughPaper не соблюдено
+link(`M${dPack.l},514 H1000 V438 H${aPack.x}`, { head: 'open', label: '[!EnoughPaper]', lcls: 'guard', lx: 940, ly: 482 });
+
+// Слияние веток -> Корзина
+const mCart = diamond(840, 566, 16);
+link(`M335,${aCard.b} V566 H${mCart.l}`, { head: 'open' });
+link(`M1230,${dPack.b} V566 H${mCart.r}`, { head: 'open', label: '[упаковка валидна]', lcls: 'guard', lx: 1045, ly: 556 });
+
+const aCart = action(660, 614, 360, 48, 'Добавить в корзину (CartModel)\nи опционально применить промокод');
+link(`M840,${mCart.b} V${aCart.y}`, { head: 'open' });
+
+// Проверка авторизации
+const dAuth = diamond(840, 706, 18);
+link(`M840,${aCart.b} V${dAuth.t}`, { head: 'open' });
+const aLogin = action(1110, 682, 300, 48, 'Аутентификация (UC-03)\nпароль или код Telegram');
+link(`M${dAuth.r},706 H${aLogin.x}`, { head: 'open', label: '[гость]', lcls: 'guard', lx: 990, ly: 696 });
+
+// Форма оформления + валидация
+const aForm = action(660, 766, 360, 50, 'Заполнить форму оформления\nи проверить поля (fb::Validation)');
+link(`M840,${dAuth.b} V${aForm.y}`, { head: 'open', label: '[авторизован]', lcls: 'guard', lx: 775, ly: 746 });
+link(`M1260,${aLogin.b} V791 H${aForm.r}`, { head: 'open' });
+
+// Отправка POST /api/orders и серверный пересчёт
+const aSrv = action(150, 766, 370, 50, 'POST /api/orders (Bearer token)\nСерверный пересчёт цены (REQ-SRV-002)');
+link(`M${aForm.x},791 H${aSrv.r}`, { head: 'open', label: '[валидно]', lcls: 'guard', lx: 590, ly: 780 });
+
+const dPrice = diamond(335, 872, 18);
+link(`M335,${aSrv.b} V${dPrice.t}`, { head: 'open' });
+
+// Ветка конфликта цены (HTTP 409)
+const aRej = action(60, 948, 280, 52, 'HTTP 409 Conflict:\nуведомить и обновить каталог');
+link(`M${dPrice.l},872 H200 V${aRej.y}`, { head: 'open', label: '[!priceMatches]', lcls: 'guard', lx: 225, ly: 862 });
+endDot(200, 1054);
+link(`M200,${aRej.b} V1042`, { head: 'open' });
+
+// Ветка успеха -> Fork / Join (параллельные действия на сервере)
+const fk = forkBar(610, 898, 920);
+link(`M${dPrice.r},872 H1070 V${fk.y}`, { head: 'open', label: '[serverTotal == clientTotal — HTTP 200]', lcls: 'guard', lx: 700, ly: 862 });
+
+const p1 = action(610, 940, 290, 52, 'Атомарно сохранить заказ\n(data.json.tmp -> .bak -> rename)');
+const p2 = action(925, 940, 290, 52, 'Обновить панель флориста\n(Panel.qml)');
+const p3 = action(1240, 940, 290, 52, 'Отправить push в TelegramBot\n(если бот настроен)');
+
+link(`M755,${fk.b} V${p1.y}`, { head: 'open' });
+link(`M1070,${fk.b} V${p2.y}`, { head: 'open' });
+link(`M1385,${fk.b} V${p3.y}`, { head: 'open' });
+
+const jn = forkBar(610, 1024, 920);
+link(`M755,${p1.b} V${jn.y}`, { head: 'open' });
+link(`M1070,${p2.b} V${jn.y}`, { head: 'open' });
+link(`M1385,${p3.b} V${jn.y}`, { head: 'open' });
+
+const aDone = action(790, 1054, 340, 44, 'Очистить корзину и открыть TrackingPage');
+link(`M960,${jn.b} V${aDone.y}`, { head: 'open' });
+endDot(1210, 1076);
+link(`M${aDone.r},1076 H1198`, { head: 'open' });
+</script></body></html>

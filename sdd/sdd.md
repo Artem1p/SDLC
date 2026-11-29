@@ -2,13 +2,13 @@
 
 Для мобильного приложения и серверной системы **FlowerBox** (магазин цветов)
 
-Версия 1.0
+Версия 1.1
 
 Подготовил Санкевич А.Д., гр. 434701
 
 БГУИР, ФКСиС, кафедра ЭВМ
 
-24.11.2026
+29.11.2026
 
 ## Оглавление
 
@@ -40,6 +40,7 @@
 | Санкевич А.Д. | 18.11.2026 | Первичная версия SDD на основе согласованного SRS v0.1: системные требования, приоритеты 10–50, 5 проектных представлений и ADR-0001..0005 | 0.1 |
 | Санкевич А.Д. | 21.11.2026 | Обновление после 1-го раунда переговоров с заказчиком: оптимизация алгоритма конструктора (мозаика вместо 3D-рендера), уточнение приоритетов и итерационного плана v1 | 0.2 |
 | Санкевич А.Д. | 24.11.2026 | Обновление после 2-го раунда переговоров: исключена онлайн-карта курьера, добавлены панель флориста (`SYS-08`) и Telegram-бот с чатом (`SYS-09`), подключён junior-разработчик, утверждён план v3 | 1.0 |
+| Санкевич А.Д. | 29.11.2026 | Лабораторная работа № 5: добавлены UML 2.5 диаграммы динамического поведения (`VIEW-06`–`VIEW-09`), глоссарий (`docs/glossary.md`), дополнительные спецификации (`docs/supplementary-specifications.md`) и потоки событий (`uml/use-cases-spec.md`) | 1.1 |
 
 ---
 
@@ -233,6 +234,17 @@
 ![VIEW-05 Развёртывание и трассировка требований (SysML v2)](img/d5_deployment_trace.png)
 
 - **More Information:** пакет `FlowerBoxDesign::Deployment` в [`flowerbox-design.sysml`](flowerbox-design.sysml).
+
+---
+
+### VIEW-06 – VIEW-09: Динамическое поведение системы в нотации UML 2.5 (ЛР № 5) {#view-uml}
+
+Для детальной проработки динамического поведения объектов и сценариев взаимодействия на основе согласованного SRS и плана v3 разработана поведенческая модель на языке **UML 2.5** (текстовые исходники PlantUML в [`uml/src/`](../uml/src/), потоки событий в [`uml/use-cases-spec.md`](../uml/use-cases-spec.md), глоссарий в [`docs/glossary.md`](../docs/glossary.md), дополнительные спецификации в [`docs/supplementary-specifications.md`](../docs/supplementary-specifications.md)):
+
+- **VIEW-06 (Use Case Diagram):** актёры (`Гость`, `Покупатель`, `Постоянный клиент`, `Флорист`, `Время`, `Telegram Bot API`), 10 прецедентов (`UC-01`–`UC-07`), связи коммуникации, `«include»`, `«extend»` и обобщения актёров — ![UML Use Case](../uml/img/uml1_use_case.png)
+- **VIEW-07 (Activity Diagram):** сквозной поток выбора/сборки букета (ветвление каталога и конструктора, условие `kinds >= 2`, цикл проверки `EnoughPaper`, валидация, серверный пересчёт и параллельный `fork/join` при сохранении) — ![UML Activity](../uml/img/uml2_activity.png)
+- **VIEW-08 (State Machine Diagram):** конечный автомат жизненного цикла заказа `OrderLifecycle` (`Draft → Validating → Accepted → Assembled → Delivering → Handed`, конфликт цены `RejectedPriceConflict` и отмена `Cancelled`) — ![UML State Machine](../uml/img/uml3_state_machine.png)
+- **VIEW-09 (Sequence Diagram):** `sd PlaceOrderWithServerPricing` — упорядоченное во времени взаимодействие `Buyer → :CheckoutPage → :ApiClient → :HttpServer → :ShopServer → :AtomicStore / :TelegramBot` с ограничением `{0..10s}`, фрагментами `alt`, `opt` и `ref Handle Errors` — ![UML Sequence](../uml/img/uml4_sequence.png)
 
 ---
 

@@ -1,0 +1,46 @@
+@startuml FlowerBox_UseCases
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor "Гость" as Guest
+actor "Покупатель" as Buyer
+actor "Постоянный\nклиент" as Loyal
+actor "Флорист" as Florist
+actor "Время\n(Таймер)" as Timer
+actor "Telegram\nBot API" as Telegram
+
+Guest --|> Buyer
+Loyal --|> Buyer
+
+rectangle "Система FlowerBox (Android-клиент + Сервер магазина)" {
+  usecase "UC-01: Просмотр каталога\nи карточки букета" as UC01
+  usecase "UC-02: Сборка букета\nв конструкторе" as UC02
+  usecase "UC-03: Аутентификация\n(телефон + пароль)" as UC03
+  usecase "UC-03a: Вход по коду\nиз Telegram" as UC03a
+  usecase "UC-04: Оформление заказа\n(серверный пересчёт)" as UC04
+  usecase "UC-04a: Применение\nпромокода" as UC04a
+  usecase "UC-05: Отслеживание\nстатуса заказа" as UC05
+  usecase "UC-05a: Чат поддержки\nи отзывы" as UC05a
+  usecase "UC-06: Напоминание\nо важной дате" as UC06
+  usecase "UC-07: Управление каталогом,\nцветами и заказами" as UC07
+}
+
+Guest --> UC01
+Guest --> UC02
+Buyer --> UC03
+Buyer --> UC04
+Buyer --> UC05
+Loyal --> UC06
+Timer --> UC06
+Florist --> UC07
+
+UC04 ..> UC03 : <<include>>
+UC06 ..> UC01 : <<include>>
+UC03a ..> UC03 : <<extend>>
+UC04a ..> UC04 : <<extend>>
+UC05a ..> UC05 : <<extend>>
+
+UC03a --> Telegram
+UC07 --> Telegram
+@enduml

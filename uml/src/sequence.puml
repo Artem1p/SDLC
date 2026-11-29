@@ -1,0 +1,47 @@
+@startuml FlowerBox_Sequence
+title sd PlaceOrderWithServerPricing — Оформление заказа с серверным пересчётом цены
+skinparam shadowing false
+
+actor Buyer
+participant ":CheckoutPage" as UI
+participant ":ApiClient" as Net
+participant ":HttpServer" as Http
+participant ":ShopServer" as Srv
+participant ":AtomicStore" as Store
+participant ":TelegramBot" as Tg
+
+Buyer -> UI : confirmOrder(form)
+activate UI
+UI -> UI : validate(form) [fb::Validation]
+UI -> Net : postOrder(items, promo, clientTotal)
+activate Net
+Net -> Http : POST /api/orders (Bearer token)
+activate Http
+Http -> Srv : handleCreateOrder(req)
+activate Srv
+Srv -> Srv : recalcServerPrice(items, promo)
+
+alt [serverTotal == clientTotal]
+  Srv -> Store : saveAtomic(data.json.tmp -> .bak -> rename)
+  activate Store
+  Store --> Srv : ok
+  deactivate Store
+  opt [botConfigured == true]
+    Srv ->> Tg : sendOrderNotification(chatId, number)
+  end
+  Srv --> Http : 200 OK {orderNumber, status: accepted}
+  Http --> Net : HTTP 200 OK
+  Net --> UI : orderAccepted(number)
+  UI --> Buyer : открыть TrackingPage
+else [!priceMatches]
+  Srv --> Http : 409 Conflict {serverTotal}
+  deactivate Srv
+  Http --> Net : HTTP 409 Conflict
+  deactivate Http
+  Net --> UI : priceChanged(serverTotal)
+  deactivate Net
+  ref over UI, Net : Handle Errors (обновление каталога и уведомление)
+  UI --> Buyer : показать новую цену
+  deactivate UI
+end
+@enduml

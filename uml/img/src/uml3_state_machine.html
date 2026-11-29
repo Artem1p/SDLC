@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"><script src="uml.js"></script></head>
+<body data-size="1680x760"><script>
+initUml(1680, 760, 'stm', 'OrderLifecycle — Диаграмма состояний заказа (UML 2.5 State Machine)');
+
+// Начальный узел -> Draft
+startDot(80, 190);
+const sDraft = stateBox(150, 130, 270, 120, 'Draft (Черновик)', [
+  'entry / calcClientTotal()',
+  'do / правка корзины и формы',
+  'exit / validateFields()'
+]);
+link(`M90,190 H${sDraft.x}`, { head: 'open' });
+
+// Validating
+const sVal = stateBox(590, 145, 250, 90, 'Validating', [
+  'do / POST /api/orders',
+  '     recalcServerPrice()'
+]);
+link(`M${sDraft.r},190 H${sVal.x}`, { head: 'open', label: 'confirmOrder()\n[fieldsValid]', lcls: 'guard', lx: 505, ly: 164 });
+
+// RejectedPriceConflict
+const sRej = stateBox(570, 410, 290, 86, 'RejectedPriceConflict', [
+  'entry / showPriceChangedAlert()',
+  'do / refreshCatalog()'
+]);
+link(`M${sVal.cx},${sVal.b} V${sRej.y}`, { head: 'open', label: 'http409 [serverTotal != clientTotal]', lcls: 'guard', lx: 845, ly: 325 });
+link(`M${sRej.x},453 H285 V${sDraft.b}`, { head: 'open', label: 'refreshCatalog()', lcls: 'guard', lx: 410, ly: 440 });
+
+// Accepted
+const sAcc = stateBox(1080, 130, 270, 120, 'Accepted (Принят)', [
+  'entry / persistAtomic()',
+  'entry / clearCart()',
+  'do / ожидание сборки флористом'
+]);
+link(`M${sVal.r},190 H${sAcc.x}`, { head: 'open', label: 'http200 [priceMatches]', lcls: 'guard', lx: 960, ly: 174 });
+
+// Assembled
+const sAsm = stateBox(1080, 345, 270, 96, 'Assembled (Собран)', [
+  'entry / persistAtomic()',
+  'entry / notifyTelegram("Собран")'
+]);
+link(`M${sAcc.cx},${sAcc.b} V${sAsm.y}`, { head: 'open', label: 'setStatus(assembled)', lcls: 'guard', lx: 1295, ly: 298 });
+
+// Delivering
+const sDel = stateBox(1080, 535, 270, 96, 'Delivering (В пути)', [
+  'entry / persistAtomic()',
+  'entry / notifyTelegram("В пути")'
+]);
+link(`M${sAsm.cx},${sAsm.b} V${sDel.y}`, { head: 'open', label: 'setStatus(delivering)', lcls: 'guard', lx: 1295, ly: 488 });
+
+// Handed -> End
+const sHnd = stateBox(620, 545, 260, 86, 'Handed (Вручён)', [
+  'entry / persistAtomic()',
+  'entry / notifyTelegram("Вручён")'
+]);
+link(`M${sDel.x},583 H${sHnd.r}`, { head: 'open', label: 'setStatus(handed)', lcls: 'guard', lx: 980, ly: 568 });
+endDot(480, 588);
+link(`M${sHnd.x},588 H492`, { head: 'open' });
+
+// Cancelled (отмена флористом из Accepted)
+const sCan = stateBox(1425, 345, 215, 86, 'Cancelled (Отменён)', [
+  'entry / persistAtomic()',
+  'entry / notifyBuyer()'
+]);
+link(`M${sAcc.r},190 H1532 V${sCan.y}`, { head: 'open', label: 'cancelByFlorist()', lcls: 'guard', lx: 1515, ly: 174 });
+endDot(1532, 530);
+link(`M1532,${sCan.b} V518`, { head: 'open' });
+
+// Примечание внизу
+text(40, 725, 'Формат перехода UML 2.5:  триггер [условие / guard] / действие.  Статусы Accepted -> Assembled -> Delivering -> Handed переключает флорист в Panel.qml.', { cls: 'small' });
+</script></body></html>
