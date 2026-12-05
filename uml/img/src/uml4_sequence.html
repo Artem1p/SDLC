@@ -26,6 +26,8 @@ cols.forEach(c => {
     text(c.x, 86, c.stereo, { cls: 'stereo', anchor: 'middle' });
     text(c.x, 106, c.name, { cls: 'nm', anchor: 'middle' });
     el('line', { x1: c.x, y1: 120, x2: c.x, y2: botY, stroke: '#555', 'stroke-width': 1.3, 'stroke-dasharray': '6 6' });
+    el('line', { x1: c.x - 10, y1: botY - 10, x2: c.x + 10, y2: botY + 10, stroke: '#222', 'stroke-width': 2 });
+    el('line', { x1: c.x + 10, y1: botY - 10, x2: c.x - 10, y2: botY + 10, stroke: '#222', 'stroke-width': 2 });
   }
 });
 
