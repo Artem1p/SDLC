@@ -1,9 +1,11 @@
 #include "models/BouquetBuilder.h"
 
+#include <QHash>
 #include <QVariantMap>
 
 #include <algorithm>
 
+#include "core/BouquetLayout.h"
 #include "core/Packaging.h"
 
 BouquetBuilder::BouquetBuilder(QObject* parent)
@@ -28,7 +30,25 @@ bool BouquetBuilder::canGoNext() const
         return false;
     if (stepName() == QLatin1String("pack") && m_pack == QLatin1String("paper"))
         return m_sheets >= minSheets();
+    // букет должен помещаться в выбранную коробку или корзину
+    if (stepName() == QLatin1String("pack") && m_pack == QLatin1String("box"))
+        return m_boxIndex >= 0;
+    if (stepName() == QLatin1String("pack") && m_pack == QLatin1String("basket"))
+        return fb::smallestFitting(fb::basketSizes(), stems()) >= 0;
     return true;
+}
+
+fb::BouquetRecipe BouquetBuilder::recipe() const
+{
+    fb::BouquetRecipe r;
+    for (const FlowerListModel::Flower& f : m_flowers.items())
+        if (f.count > 0)
+            r.flowers << fb::StemGroup { f.id, f.count };
+    r.pack = m_pack;
+    r.sheets = m_sheets;
+    r.box = m_boxIndex;
+    r.color = m_colorIndex;
+    return r;
 }
 
 int BouquetBuilder::minSheets() const
@@ -64,13 +84,24 @@ void BouquetBuilder::setArrangement(const QString& a)
 
 void BouquetBuilder::setPack(const QString& p)
 {
-    if (p == m_pack)
+    if (p == m_pack || !m_settings.packs.contains(p))
         return;
     m_pack = p;
     // корзине по умолчанию подходит натуральный крафт
-    if (m_pack == QLatin1String("basket") && m_colorIndex == 0)
-        m_colorIndex = 3;
+    if (m_pack == QLatin1String("basket") && m_colorIndex == 0 && m_settings.colorEnabled(fb::kKraftColor))
+        m_colorIndex = fb::kKraftColor;
     emit changed();
+}
+
+void BouquetBuilder::applySettings(const fb::BuilderSettings& s)
+{
+    m_settings = s;
+    // выбранная упаковка или цвет могли пропасть из продажи — берём первые доступные
+    if (!m_settings.packs.contains(m_pack))
+        m_pack = m_settings.packs.value(0);
+    if (!m_settings.colorEnabled(m_colorIndex))
+        m_colorIndex = int(m_settings.colors.indexOf(true));
+    m_flowers.apply(s.flowers);   // countsChanged → changed
 }
 
 void BouquetBuilder::setSheets(int n)
@@ -117,10 +148,80 @@ int BouquetBuilder::basketPrice() const
 
 void BouquetBuilder::setColorIndex(int i)
 {
-    if (i == m_colorIndex)
+    if (i == m_colorIndex || !m_settings.colorEnabled(i))
         return;
     m_colorIndex = i;
     emit changed();
+}
+
+QVariantList BouquetBuilder::colors() const
+{
+    // только цвета в продаже; index — номер цвета для colorIndex и картинок упаковки
+    QVariantList list;
+    for (int i = 0; i < fb::packColors().size(); ++i)
+        if (m_settings.colorEnabled(i))
+            list << QVariantMap { { "name", fb::packColors()[i].name }, { "color", fb::packColors()[i].hex }, { "index", i } };
+    return list;
+}
+
+QVariantMap BouquetBuilder::preview() const
+{
+    QList<fb::StemGroup> heads;
+    QList<fb::StemGroup> greens;
+    for (const FlowerListModel::Flower& f : m_flowers.items())
+        (f.green ? greens : heads) << fb::StemGroup { f.id, f.count };
+
+    // до шага упаковки букет показывается в бумаге; лишние листы видны как веер, но не больше трёх
+    const bool packChosen = steps().indexOf(QStringLiteral("pack")) <= m_step;
+    return fb::previewSpec(heads, greens, m_arrangement, packChosen ? m_pack : QStringLiteral("paper"),
+                           m_colorIndex, std::clamp(m_sheets - fb::kMinSheets, 0, 3));
+}
+
+QVariantMap BouquetBuilder::mosaic() const
+{
+    QList<fb::StemGroup> heads;
+    QList<fb::StemGroup> greens;
+    QHash<QString, QString> colors;
+    for (const FlowerListModel::Flower& f : m_flowers.items()) {
+        (f.green ? greens : heads) << fb::StemGroup { f.id, f.count };
+        colors.insert(f.id, fb::dotColor(f));
+    }
+    QVariantList dots;
+    for (const fb::Dot& d : fb::mosaicLayout(heads, greens, m_arrangement))
+        dots << QVariantMap { { "x", d.x }, { "y", d.y }, { "r", d.r }, { "green", d.green }, { "color", colors.value(d.sprite) } };
+    // упаковка видна с шага упаковки, до него — бумага выбранного цвета
+    const bool packChosen = steps().indexOf(QStringLiteral("pack")) <= m_step;
+    return { { "dots", dots }, { "pack", packChosen ? m_pack : QStringLiteral("paper") },
+             { "packColor", fb::packColors().value(m_colorIndex).hex } };
+}
+
+QString BouquetBuilder::summary() const
+{
+    QStringList flowers;
+    QStringList greens;
+    for (const FlowerListModel::Flower& f : m_flowers.items()) {
+        if (f.count == 0)
+            continue;
+        if (f.green)
+            greens << f.one;
+        else
+            flowers << QString::number(f.count) + ' ' + fb::plural(f.count, f.one, f.few, f.many);
+    }
+    QString s = flowers.join(QStringLiteral(" + "));
+    if (!greens.isEmpty())
+        s += (s.isEmpty() ? QString() : QStringLiteral(" · ")) + greens.join(QStringLiteral(", "));
+    return s;
+}
+
+QString BouquetBuilder::packSummary() const
+{
+    const QString color = fb::packColors().value(m_colorIndex).adjective;
+    if (m_pack == QLatin1String("basket"))
+        return QStringLiteral("корзина %1 · %2").arg(basketSize(), color);
+    if (m_pack == QLatin1String("box") && m_boxIndex >= 0)
+        return QStringLiteral("коробка %1 · %2").arg(fb::boxSizes()[m_boxIndex].id, color);
+    return QStringLiteral("бумага, %1 %2 · %3")
+        .arg(m_sheets).arg(fb::plural(m_sheets, QStringLiteral("лист"), QStringLiteral("листа"), QStringLiteral("листов")), color);
 }
 
 void BouquetBuilder::onCountsChanged()
@@ -157,9 +258,9 @@ void BouquetBuilder::reset()
         m_flowers.change(r, -FlowerListModel::kMaxPerType);
     m_step = 0;
     m_arrangement = QStringLiteral("mix");
-    m_pack = QStringLiteral("paper");
+    m_pack = m_settings.packs.value(0);
     m_sheetsTouched = false;
     m_sheets = 0;
-    m_colorIndex = 0;
+    m_colorIndex = int(m_settings.colors.indexOf(true));
     emit changed();
 }

@@ -19,16 +19,24 @@ Rectangle {
     color: "white"
     clip: true
 
-    ListView {
+    // Обычная лента: остаётся там, где её отпустили; сдвигается сама, только если открытая вкладка за краем
+    Flickable {
         id: list
         anchors.fill: parent
         anchors.leftMargin: 10
         anchors.rightMargin: 10
-        orientation: ListView.Horizontal
-        snapMode: ListView.SnapToItem
+        flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
-        model: root.tabs
-        delegate: Item {
+        contentWidth: row.width
+        contentHeight: height
+        // при запуске ширина появляется позже, чем задаётся вкладка
+        onWidthChanged: root.showCurrent()
+
+        Row {
+            id: row
+            Repeater {
+                model: root.tabs
+                delegate: Item {
             id: tab
             required property int index
             required property var modelData
@@ -66,10 +74,18 @@ Rectangle {
                 }
 
                 Rectangle {
+                    id: badgeDot
                     visible: tab.modelData.icon === "cart" && root.badge > 0
                     x: pill.width / 2 + 6; y: 5
                     width: Math.max(17, badgeText.implicitWidth + 8); height: 17; radius: 9
                     color: tab.active ? "white" : Theme.brand
+                    // число «подпрыгивает», когда в корзине что-то изменилось
+                    SequentialAnimation {
+                        id: badgePop
+                        NumberAnimation { target: badgeDot; property: "scale"; to: 1.7; duration: 120; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: badgeDot; property: "scale"; to: 1; duration: 320; easing.type: Easing.OutBack }
+                    }
+                    Connections { target: root; function onBadgeChanged() { if (tab.modelData.icon === "cart") badgePop.restart() } }
                     Text {
                         id: badgeText
                         anchors.centerIn: parent
@@ -80,6 +96,8 @@ Rectangle {
                 }
             }
             TapHandler { onTapped: root.currentIndex = tab.index }
+        }
+            }
         }
     }
 
@@ -105,6 +123,24 @@ Rectangle {
         }
     }
 
-    // Активная вкладка всегда в зоне видимости
-    onCurrentIndexChanged: list.positionViewAtIndex(currentIndex, ListView.Contain)
+    // Где в окне вкладка «Корзина» (если она за краем ленты — у этого края): сюда «летит» добавленный букет
+    function cartPoint() {
+        const w = list.width / 3
+        const x = Math.max(20, Math.min(list.width - 20, 3 * w + w / 2 - list.contentX))
+        return list.mapToItem(null, x, list.height / 2)
+    }
+
+    // Активная вкладка всегда в зоне видимости: если она за краем, сдвигаем ленту ровно на неё
+    function showCurrent() {
+        const w = list.width / 3
+        if (w <= 0)
+            return
+        const left = currentIndex * w
+        if (left < list.contentX)
+            list.contentX = left
+        else if (left + w > list.contentX + list.width)
+            list.contentX = left + w - list.width
+    }
+    onCurrentIndexChanged: showCurrent()
+    Component.onCompleted: Qt.callLater(showCurrent)
 }

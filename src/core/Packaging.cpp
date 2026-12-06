@@ -42,4 +42,30 @@ int smallestFitting(const QList<PackSize>& sizes, int stems)
     return -1;
 }
 
+const QList<PackColor>& packColors()
+{
+    static const QList<PackColor> colors = {
+        { QStringLiteral("Пудровый"), QStringLiteral("пудровая"), "#f6c1d1" },
+        { QStringLiteral("Розовый"), QStringLiteral("розовая"), "#ee8fb3" },
+        { QStringLiteral("Белый"), QStringLiteral("белая"), "#f7f2ef" },
+        { QStringLiteral("Крафт"), QStringLiteral("крафтовая"), "#d7b291" },
+        { QStringLiteral("Лавандовый"), QStringLiteral("лавандовая"), "#c9b5e6" },
+        { QStringLiteral("Мятный"), QStringLiteral("мятная"), "#b5dfcb" },
+        { QStringLiteral("Голубой"), QStringLiteral("голубая"), "#b9d4f0" },
+        { QStringLiteral("Графит"), QStringLiteral("графитовая"), "#4a3f44" },
+    };
+    return colors;
+}
+
+QString plural(int n, const QString& one, const QString& few, const QString& many)
+{
+    const int n10 = n % 10;
+    const int n100 = n % 100;
+    if (n10 == 1 && n100 != 11)
+        return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20))
+        return few;
+    return many;
+}
+
 }  // namespace fb

@@ -8,6 +8,8 @@ import FlowerBox
 Item {
     id: root
     required property BouquetBuilder builder
+    required property Shop shop
+    signal openCart()
 
     readonly property var stepTitles: ({
         flowers: "Цветы и количество",
@@ -49,26 +51,57 @@ Item {
             }
         }
 
-        // Итог: стебли и сумма
+        // Букет сверху: каждый стебель — точка цвета своего цветка, видно расположение
         Rectangle {
             Layout.fillWidth: true
-            height: 64; radius: Theme.radius
+            Layout.preferredHeight: 196
+            radius: Theme.radius
             gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "white" }
-                GradientStop { position: 1; color: Theme.soft }
+                GradientStop { position: 0; color: "#fff3f7" }
+                GradientStop { position: 1; color: Theme.soft2 }
             }
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 16
+
+            BouquetMosaic {
+                visible: root.builder.stems > 0
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -6
+                width: parent.height - 34
+                height: width
+                spec: root.builder.mosaic
+            }
+            Text {
+                visible: root.builder.stems > 0
+                anchors { left: parent.left; top: parent.top; margins: 12 }
+                text: "↻ поверни пальцем"
+                color: Theme.muted; font.pixelSize: 11; font.bold: true
+            }
+            Text {
+                visible: root.builder.stems === 0
+                anchors.centerIn: parent
+                text: "Добавь цветы —\nздесь будет букет сверху 🌸"
+                horizontalAlignment: Text.AlignHCenter
+                color: Theme.muted; font.pixelSize: 14; font.bold: true
+            }
+            Rectangle {
+                anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
+                width: stemsText.implicitWidth + 20; height: 26; radius: 12
+                color: "#e6ffffff"
                 Text {
-                    Layout.fillWidth: true
+                    id: stemsText
+                    anchors.centerIn: parent
                     text: root.builder.stems + " " + Theme.plural(root.builder.stems, "стебель", "стебля", "стеблей")
-                    color: Theme.ink; font.pixelSize: 15; font.bold: true
+                    color: Theme.ink; font.pixelSize: 12; font.bold: true
                 }
+            }
+            Rectangle {
+                anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
+                width: sumColumn.implicitWidth + 22; height: sumColumn.implicitHeight + 12; radius: 14
+                color: "#f2ffffff"
                 Column {
-                    Text { anchors.right: parent.right; text: "Итого"; color: Theme.muted; font.pixelSize: 12; font.bold: true }
-                    Text { anchors.right: parent.right; text: root.builder.total + " BYN"; color: Theme.brand; font.pixelSize: 20; font.bold: true }
+                    id: sumColumn
+                    anchors.centerIn: parent
+                    Text { anchors.right: parent.right; text: "Итого"; color: Theme.muted; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.right: parent.right; text: root.builder.total + " BYN"; color: Theme.brand; font.pixelSize: 17; font.bold: true }
                 }
             }
         }
@@ -104,8 +137,19 @@ Item {
                 readonly property bool last: root.builder.step === root.builder.steps.length - 1
                 property bool added: false
                 enabled: root.builder.canGoNext
-                text: added ? "Букет в корзине ✓" : last ? "В корзину · " + root.builder.total + " BYN" : "Далее"
-                onClicked: last ? added = true : root.builder.next()
+                text: added ? "В корзине ✓  Перейти" : last ? "В корзину · " + root.builder.total + " BYN" : "Далее"
+                onClicked: {
+                    if (added) {
+                        // букет уже в корзине: открываем её, а конструктор готов к новому букету
+                        root.builder.reset()
+                        root.openCart()
+                    } else if (last) {
+                        root.shop.cart.addBouquet(root.builder)
+                        added = true
+                    } else {
+                        root.builder.next()
+                    }
+                }
                 Connections { target: root.builder; function onChanged() { nextButton.added = false } }
                 contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 15; font.bold: true
                                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -129,6 +173,22 @@ Item {
             clip: true
             spacing: 8
             model: root.builder.flowers
+            Column {
+                visible: parent.count === 0
+                anchors.centerIn: parent
+                width: parent.width
+                spacing: 6
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "🌱"; font.pixelSize: 36 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Цветов пока нет"; color: Theme.ink; font.pixelSize: 16; font.bold: true }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: root.shop.api.online ? "Флорист скоро добавит цветы, из которых можно собрать букет."
+                                               : "Нет связи с магазином — проверьте интернет."
+                    color: Theme.muted; font.pixelSize: 13
+                }
+            }
             delegate: Column {
                 id: flowerRow
                 required property int index
@@ -136,6 +196,7 @@ Item {
                 required property int price
                 required property bool green
                 required property int count
+                required property string sprite
                 required property string dotColor
                 required property bool groupStart
                 width: ListView.view.width
@@ -148,25 +209,46 @@ Item {
                 }
                 Card {
                     width: parent.width
-                    height: 56
+                    height: 84
                     selected: flowerRow.count > 0
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: 6
                         anchors.rightMargin: 8
-                        spacing: 10
-                        Rectangle { width: 34; height: 34; radius: 17; color: flowerRow.dotColor; border.color: Theme.line }
+                        spacing: 8
+                        // настоящее фото цветка в полный рост — то же, что потом встаёт в букет
+                        // фото бутона крупным планом — как на витрине
+                        Rectangle {
+                            Layout.preferredWidth: 72
+                            Layout.preferredHeight: 72
+                            radius: 16
+                            color: "white"
+                            RoundedPhoto {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                decodeWidth: 300
+                                source: flowerRow.sprite
+                            }
+                        }
                         Column {
                             Layout.fillWidth: true
-                            Text { text: flowerRow.name; color: Theme.ink; font.pixelSize: 14; font.bold: true }
+                            // точка — так этот цветок выглядит в мозаике букета сверху
+                            Row {
+                                spacing: 6
+                                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6
+                                            color: flowerRow.dotColor; border.color: Qt.darker(flowerRow.dotColor, 1.3) }
+                                Text { text: flowerRow.name; color: Theme.ink; font.pixelSize: 14; font.bold: true }
+                            }
                             Text { text: flowerRow.price + " BYN за " + (flowerRow.green ? "ветку" : "шт.")
                                    color: Theme.muted; font.pixelSize: 12 }
                         }
                         Stepper {
                             value: flowerRow.count
                             maximum: 51
+                            editable: true
                             onIncrement: root.builder.flowers.change(flowerRow.index, 1)
                             onDecrement: root.builder.flowers.change(flowerRow.index, -1)
+                            onEdited: (n) => root.builder.flowers.setCount(flowerRow.index, n)
                         }
                     }
                 }
@@ -184,7 +266,7 @@ Item {
                 model: [ { id: "mix", t: "Вперемешку", n: "равномерно по букету" },
                          { id: "center", t: "В центре", n: "один вид в середине" },
                          { id: "sides", t: "По сторонам", n: "виды группами" },
-                         { id: "rows", t: "Ярусами", n: "один вид выше" } ]
+                         { id: "rows", t: "Полосами", n: "виды рядами" } ]
                 delegate: Card {
                     required property var modelData
                     Layout.fillWidth: true
@@ -217,6 +299,7 @@ Item {
 
                 // Бумага: минимум листов по числу стеблей
                 Card {
+                    visible: root.builder.packs.indexOf("paper") >= 0
                     Layout.fillWidth: true
                     selected: root.builder.pack === "paper"
                     implicitHeight: paperBody.implicitHeight + 24
@@ -261,6 +344,7 @@ Item {
 
                 // Корзина: размер подбирается сам
                 Card {
+                    visible: root.builder.packs.indexOf("basket") >= 0
                     Layout.fillWidth: true
                     selected: root.builder.pack === "basket"
                     implicitHeight: basketBody.implicitHeight + 24
@@ -281,6 +365,7 @@ Item {
 
                 // Коробка: размеры, в которые букет не помещается, недоступны
                 Card {
+                    visible: root.builder.packs.indexOf("box") >= 0
                     Layout.fillWidth: true
                     selected: root.builder.pack === "box"
                     implicitHeight: boxBody.implicitHeight + 24
@@ -330,7 +415,7 @@ Item {
             columns: 4
             rowSpacing: 14
             Repeater {
-                model: Theme.packColors
+                model: root.builder.colors
                 delegate: Column {
                     required property var modelData
                     required property int index
@@ -340,12 +425,12 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 46; height: 46; radius: 23
                         color: modelData.color
-                        border.width: root.builder.colorIndex === index ? 3 : 1
-                        border.color: root.builder.colorIndex === index ? Theme.brand : Theme.line
-                        TapHandler { onTapped: root.builder.colorIndex = index }
+                        border.width: root.builder.colorIndex === modelData.index ? 3 : 1
+                        border.color: root.builder.colorIndex === modelData.index ? Theme.brand : Theme.line
+                        TapHandler { onTapped: root.builder.colorIndex = modelData.index }
                     }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name
-                           color: root.builder.colorIndex === index ? Theme.brand : Theme.muted
+                           color: root.builder.colorIndex === modelData.index ? Theme.brand : Theme.muted
                            font.pixelSize: 11; font.bold: true }
                 }
             }

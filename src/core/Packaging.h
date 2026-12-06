@@ -26,4 +26,16 @@ const QList<PackSize>& basketSizes();
 // Индекс самого маленького размера, в который помещается букет; -1 — не помещается ни в один
 int smallestFitting(const QList<PackSize>& sizes, int stems);
 
+// Цвета упаковки; adjective согласуется с «бумага», «коробка», «корзина»
+struct PackColor {
+    QString name;
+    QString adjective;
+    QString hex;
+};
+const QList<PackColor>& packColors();
+inline constexpr int kKraftColor = 3;   // натуральный цвет корзины
+
+// Форма слова для числа: 1 роза, 2 розы, 5 роз
+QString plural(int n, const QString& one, const QString& few, const QString& many);
+
 }  // namespace fb

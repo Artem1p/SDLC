@@ -3,8 +3,11 @@
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include "core/Flowers.h"
+#include "core/Pricing.h"
 #include "models/FlowerListModel.h"
 
 // Модель конструктора букета: шаги, упаковка и итоговая сумма (REQ-FUNC-005 – REQ-FUNC-007).
@@ -31,6 +34,13 @@ class BouquetBuilder : public QObject {
     Q_PROPERTY(QString basketSize READ basketSize NOTIFY changed)
     Q_PROPERTY(int basketPrice READ basketPrice NOTIFY changed)
     Q_PROPERTY(int colorIndex READ colorIndex WRITE setColorIndex NOTIFY changed)
+    Q_PROPERTY(QVariantList colors READ colors NOTIFY changed)
+    Q_PROPERTY(QStringList packs READ packs NOTIFY changed)   // упаковки в продаже
+
+    // Картинка букета: раскладка цветов и слои упаковки, их рисует BouquetPreview.qml
+    Q_PROPERTY(QVariantMap preview READ preview NOTIFY changed)
+    // Букет сверху для «Собери сам»: точки цветов, упаковка и её цвет, их рисует BouquetMosaic.qml
+    Q_PROPERTY(QVariantMap mosaic READ mosaic NOTIFY changed)
 
 public:
     explicit BouquetBuilder(QObject* parent = nullptr);
@@ -59,6 +69,18 @@ public:
     int basketPrice() const;
     int colorIndex() const { return m_colorIndex; }
     void setColorIndex(int i);
+    QVariantList colors() const;
+    QStringList packs() const { return m_settings.packs; }
+    // цветы, цены, упаковки и цвета с сервера
+    void applySettings(const fb::BuilderSettings& s);
+    const fb::BuilderSettings& settings() const { return m_settings; }
+
+    QVariantMap preview() const;
+    QVariantMap mosaic() const;
+    // состав и упаковка — по ним сервер сам пересчитывает цену заказа
+    fb::BouquetRecipe recipe() const;
+    QString summary() const;      // «7 роз + 5 пионов · эвкалипт»
+    QString packSummary() const;   // «коробка M · лавандовая»
 
     Q_INVOKABLE void next();
     Q_INVOKABLE void back();
@@ -79,4 +101,5 @@ private:
     bool m_sheetsTouched = false;
     int m_boxIndex = -1;
     int m_colorIndex = 0;
+    fb::BuilderSettings m_settings = fb::defaultBuilderSettings();
 };

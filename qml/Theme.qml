@@ -21,12 +21,24 @@ QtObject {
     readonly property int radius: 22
     readonly property int gap: 18
 
-    readonly property var packColors: [
-        { name: "Пудровый", color: "#f6c1d1" }, { name: "Розовый", color: "#ee8fb3" },
-        { name: "Белый", color: "#f7f2ef" }, { name: "Крафт", color: "#d7b291" },
-        { name: "Лавандовый", color: "#c9b5e6" }, { name: "Мятный", color: "#b5dfcb" },
-        { name: "Голубой", color: "#b9d4f0" }, { name: "Графит", color: "#4a3f44" }
-    ]
+    readonly property var monthShort: ["ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"]
+
+    // «сегодня», «завтра», «через 3 дня» до ближайшей даты month/day (месяц с 1)
+    function daysUntil(month, day) {
+        const now = new Date()
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        let next = new Date(now.getFullYear(), month - 1, day)
+        if (next < today)
+            next = new Date(now.getFullYear() + 1, month - 1, day)
+        const n = Math.round((next - today) / 86400000)
+        return n === 0 ? "сегодня" : n === 1 ? "завтра" : "через " + n + " " + plural(n, "день", "дня", "дней")
+    }
+
+    // 95 → «95 BYN», 85.5 → «85,50 BYN»
+    function money(v) {
+        const r = Math.round(v * 100) / 100
+        return (Number.isInteger(r) ? String(r) : r.toFixed(2).replace(".", ",")) + " BYN"
+    }
 
     function plural(n, one, few, many) {
         const n10 = n % 10, n100 = n % 100
