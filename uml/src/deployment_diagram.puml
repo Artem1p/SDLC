@@ -1,0 +1,43 @@
+@startuml FlowerBox_DeploymentDiagram
+skinparam shadowing false
+
+node "<<device>>\nAndroidSmartphone" as Phone {
+  node "<<executionEnvironment>>\nAndroid 8.0+ OS (ARM64)" {
+    artifact "<<artifact>> FlowerBox.apk" as Apk {
+      file "AndroidManifest.xml" as Manifest
+      artifact "<<library>> libFlowerBox_arm64.so" as LibApp
+      artifact "<<library>> libflowerbox_core.a" as LibCore1
+    }
+  }
+}
+
+node "<<device>>\nShopWorkstation" as PC {
+  node "<<executionEnvironment>>\nWindows 10/11 x64" {
+    artifact "<<artifact>> FlowerBoxServer.exe" as Exe {
+      folder "qrc:/web (SPA)" as WebRes
+      artifact "<<library>> libflowerbox_core.a" as LibCore2
+    }
+    folder "AppData/FlowerBoxServer" as DataDir {
+      file "catalog.json" as CatJson
+      file "db.json" as DbJson
+    }
+  }
+}
+
+Phone -- PC : Wi-Fi LAN\nHTTP :8080 / UDP :45454
+
+component "<<component>>\nClientUI & Models" as CompClient
+component "<<component>>\nCoreDomain" as CompCore
+component "<<component>>\nShopServerEngine" as CompSrv
+component "<<component>>\nAtomicJsonStore" as CompStore
+
+LibApp ..> CompClient : <<manifest>>
+LibCore1 ..> CompCore : <<manifest>>
+LibCore2 ..> CompCore : <<manifest>>
+Exe ..> CompSrv : <<manifest>>
+DataDir ..> CompStore : <<manifest>>
+
+CompClient -(0- CompSrv : IShopRestAPI
+CompSrv -(0- CompCore : IDomainRules
+CompSrv -(0- CompStore : IOrderStore
+@enduml

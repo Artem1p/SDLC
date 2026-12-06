@@ -1,0 +1,30 @@
+@startuml FlowerBox_ComponentDiagram
+skinparam shadowing false
+
+package "<<subsystem>> FlowerBoxApp" {
+  [ :QmlViews ] as QML
+  [ :ShopModels ] as Models
+  [ :CoreDomain ] as CoreC
+  [ :NetClient ] as Net
+  QML -(0- Models : IViewModel
+  Models -(0- CoreC : IDomainRules
+  Models -(0- Net : ITransport
+}
+
+package "<<subsystem>> FlowerBoxServer" {
+  [ :FloristPanel ] as Panel
+  [ :HttpRouter ] as Http
+  [ :ServerEngine ] as Engine
+  [ :AtomicStorage ] as Store
+  Panel -(0- Engine : IAdminModel
+  Http -(0- Engine : IHttpHandler
+  Engine -(0- Store : IJsonStore
+}
+
+package "<<subsystem>> TelegramService" {
+  [ :BotGateway ] as BotGw
+}
+
+Net ..> Http : ShopRestAPI (:8080)\n& LanDiscovery (:45454)
+Engine ..> BotGw : BotHttpsAPI (:443)
+@enduml

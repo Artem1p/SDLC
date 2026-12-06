@@ -2,13 +2,13 @@
 
 Для мобильного приложения и серверной системы **FlowerBox** (магазин цветов)
 
-Версия 1.1
+Версия 1.2
 
 Подготовил Санкевич А.Д., гр. 434701
 
 БГУИР, ФКСиС, кафедра ЭВМ
 
-29.11.2026
+06.12.2026
 
 ## Оглавление
 
@@ -29,6 +29,8 @@
   * [VIEW-03: Контракты HTTP/UDP API и информационная модель](#view-03)
   * [VIEW-04: Взаимодействие при оформлении заказа и критические алгоритмы](#view-04)
   * [VIEW-05: Физическое развёртывание и трассировка требований](#view-05)
+  * [VIEW-06 – VIEW-09: Динамическое поведение системы в нотации UML 2.5 (ЛР № 5)](#view-uml)
+  * [VIEW-10 – VIEW-12: Статическая структура системы в нотации UML 2.5 (ЛР № 6)](#view-uml-static)
 * [4. Архитектурные решения (ADR)](#4-decisions)
 * [5. Приложения](#5-appendixes)
 <!-- TOC -->
@@ -41,6 +43,7 @@
 | Санкевич А.Д. | 21.11.2026 | Обновление после 1-го раунда переговоров с заказчиком: оптимизация алгоритма конструктора (мозаика вместо 3D-рендера), уточнение приоритетов и итерационного плана v1 | 0.2 |
 | Санкевич А.Д. | 24.11.2026 | Обновление после 2-го раунда переговоров: исключена онлайн-карта курьера, добавлены панель флориста (`SYS-08`) и Telegram-бот с чатом (`SYS-09`), подключён junior-разработчик, утверждён план v3 | 1.0 |
 | Санкевич А.Д. | 29.11.2026 | Лабораторная работа № 5: добавлены UML 2.5 диаграммы динамического поведения (`VIEW-06`–`VIEW-09`), глоссарий (`docs/glossary.md`), дополнительные спецификации (`docs/supplementary-specifications.md`) и потоки событий (`uml/use-cases-spec.md`) | 1.1 |
+| Санкевич А.Д. | 06.12.2026 | Лабораторная работа № 6: добавлены UML 2.5 диаграммы статической структуры (`VIEW-10` — классов, `VIEW-11` — компонентов и подсистем, `VIEW-12` — развёртывания и воплощения артефактов), дополнены записи `ADR-0001`, `ADR-0002`, `ADR-0003`, `ADR-0005` | 1.2 |
 
 ---
 
@@ -245,6 +248,24 @@
 - **VIEW-07 (Activity Diagram):** сквозной поток выбора/сборки букета (ветвление каталога и конструктора, условие `kinds >= 2`, цикл проверки `EnoughPaper`, валидация, серверный пересчёт и параллельный `fork/join` при сохранении) — ![UML Activity](../uml/img/uml2_activity.png)
 - **VIEW-08 (State Machine Diagram):** конечный автомат жизненного цикла заказа `OrderLifecycle` (`Draft → Validating → Accepted → Assembled → Delivering → Handed`, конфликт цены `RejectedPriceConflict` и отмена `Cancelled`) — ![UML State Machine](../uml/img/uml3_state_machine.png)
 - **VIEW-09 (Sequence Diagram):** `sd PlaceOrderWithServerPricing` — упорядоченное во времени взаимодействие `Buyer → :CheckoutPage → :ApiClient → :HttpServer → :ShopServer → :AtomicStore / :TelegramBot` с ограничением `{0..10s}`, фрагментами `alt`, `opt` и `ref Handle Errors` — ![UML Sequence](../uml/img/uml4_sequence.png)
+
+---
+
+### VIEW-10 – VIEW-12: Статическая структура системы в нотации UML 2.5 (ЛР № 6) {#view-uml-static}
+
+Для формализации статической объектно-ориентированной, модульной и физической архитектуры системы **FlowerBox 1.0** в нотации **UML 2.5** разработаны три структурные модели (исходные коды PlantUML в [`uml/src/class_diagram.puml`](../uml/src/class_diagram.puml), [`uml/src/component_diagram.puml`](../uml/src/component_diagram.puml) и [`uml/src/deployment_diagram.puml`](../uml/src/deployment_diagram.puml)):
+
+- **VIEW-10 (Class Diagram — диаграмма классов):** отражает иерархию наследования (`Generalization`) прикладных классов `ApiClient`, `Shop`, `BouquetBuilder`, `ShopServer` от `QtCore::QObject` и шаблонной списочной модели `CartModel<Item>` от абстрактного класса `QtCore::QAbstractListModel`; реализацию контракта `«interface» IShopTransport` классом `ApiClient`; композицию (`*--`, кратность `1`) дочерних моделей `-m_builder` и `-m_cart` внутри корневого фасада `Shop`; агрегацию (`o--`, кратность `1`) сетевого адаптера `-m_api`; а также однонаправленные зависимости использования (`«use»`) к статическим утилитарным классам чистого C++17 ядра `«utility» fb::Pricing` и `«utility» fb::Packaging` (`ADR-0001`, `ADR-0005`).
+
+![VIEW-10 Диаграмма классов FlowerBox (UML 2.5)](../uml/img/uml5_class.png)
+
+- **VIEW-11 (Component Diagram — диаграмма компонентов и подсистем):** раскрывает внутреннюю структуру (`internal structure`) трёх подсистем со стереотипом `«subsystem»` — мобильного клиента `FlowerBoxApp` (`:QmlViews`, `:ShopModels`, `:CoreDomain`, `:NetClient`), сервера магазина `FlowerBoxServer` (`:HttpRouter`, `:ServerEngine`, `:AtomicStorage`, `:FloristPanel`) и внешней подсистемы `TelegramService` (`:TelegramBotAPI`). Связывание внутренних компонентов выполнено шарнирными коннекторами сборки (`ball-and-socket`: `IViewModel`, `IDomainRules`, `ITransport`, `IHttpHandler`, `IJsonStore`, `IAdminUI`), а внешнее взаимодействие подсистем — граничными портами, стрелками делегирования и зависимостями между требуемыми («розетка») и предоставляемыми («леденец») интерфейсами `ShopRestAPI`, `LanDiscovery` и `BotHttpsAPI` (`ADR-0002`, `ADR-0003`, `ADR-0005`).
+
+![VIEW-11 Диаграмма компонентов FlowerBox (UML 2.5)](../uml/img/uml6_component.png)
+
+- **VIEW-12 (Deployment & Manifestation Diagram — диаграмма развёртывания и воплощения артефактов):** показывает топологию аппаратных узлов `«device» AndroidSmartphone (ARM64)` и `«device» ShopWorkstation (ПК флориста)`, соединённых каналом связи `«protocol» Wi-Fi LAN` (`HTTP/1.1 :8080`, `UDP :45454`), вложенные среды исполнения `«executionEnvironment» Android 8.0+ OS (API 26+)` и `Windows 10/11 x64`, установочные артефакты `«artifact» FlowerBox.apk` и `«artifact» FlowerBoxServer.exe`, каталоги `«folder»` с библиотеками `«library»` (`libFlowerBox_arm64.so`, общая `libflowerbox_core.a`, `qrc_*.rcc`) и файлами хранилища `«file» catalog.json`, `db.json (.tmp / .bak)`, а также зависимости воплощения `«manifest»` от физических артефактов к логическим компонентам `ClientUI & Models`, `CoreDomain`, `ShopServerEngine` и `AtomicJsonStore` (`ADR-0001`, `ADR-0002`, `ADR-0003`).
+
+![VIEW-12 Диаграмма развёртывания FlowerBox (UML 2.5)](../uml/img/uml7_deployment.png)
 
 ---
 

@@ -1,0 +1,112 @@
+@startuml FlowerBox_ClassDiagram
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+interface "IShopTransport" <<interface>> {
+  + discover() : void
+  + sendOrder(payload : JsonObject) : void
+  + reconnect() : void
+}
+
+class "QtCore::QObject" as QObject {
+  # connect(sender, signal, receiver, slot)
+  + deleteLater() : void
+}
+
+abstract class "QtCore::QAbstractListModel" as QALM {
+  + {abstract} rowCount(parent : ModelIndex) : Integer
+  + {abstract} data(index : ModelIndex, role : Integer) : Variant
+  # roleNames() : Hash<Integer, ByteArray>
+}
+
+class Shop {
+  - m_api : ApiClient*
+  - m_builder : BouquetBuilder*
+  - m_cart : CartModel*
+  - m_liked : Set<Integer>
+  --
+  + <<create>> Shop(parent : QObject*)
+  + isFavorite(productId : Integer) : Boolean
+  + toggleFavorite(productId : Integer) : void
+  + addToCart(productId : Integer, size : String) : void
+}
+
+class BouquetBuilder {
+  - m_flowers : FlowerListModel*
+  - m_step : Integer
+  - m_pack : String
+  - m_sheets : Integer
+  --
+  + <<create>> BouquetBuilder(parent : QObject*)
+  + next() : void
+  + back() : void
+  + reset() : void
+  + canGoNext() : Boolean
+  + /minSheets() : Integer
+  + /mosaic() : VariantMap
+}
+
+class CartModel {
+  - m_items : List<Item>
+  - m_promo : String
+  - m_promoPercent : Integer
+  --
+  + <<create>> CartModel(parent : QObject*)
+  + rowCount(parent : ModelIndex) : Integer
+  + data(index : ModelIndex, role : Integer) : Variant
+  + addBouquet(builder : BouquetBuilder*) : void
+  + applyPromo(code : String) : Boolean
+  + /total() : Real
+}
+
+class ApiClient {
+  - m_serverUrl : String
+  - m_online : Boolean
+  - m_udp : QUdpSocket*
+  --
+  + <<create>> ApiClient(parent : QObject*)
+  + discover() : void
+  + sendOrder(payload : JsonObject) : void
+  + reconnect() : void
+}
+
+class "fb::Packaging" as Packaging {
+  + {static} minPaperSheets(stems : Integer) : Integer
+  + {static} availableBoxes(stems : Integer) : List<PackSize>
+  + {static} autoBasketSize(stems : Integer) : String
+}
+
+class "fb::Pricing" as Pricing {
+  + {static} promoPercent(code : String) : Integer
+  + {static} cartTotals(goods : Integer, pct : Integer) : CartTotals
+}
+
+class ShopServer {
+  - m_http : HttpServer
+  - m_bot : TelegramBot
+  - m_orders : List<Order>
+  ~ m_dir : String
+  --
+  + <<create>> ShopServer(parent : QObject*)
+  + setStatus(number : Integer, status : Integer) : void
+  + addProduct(form : VariantMap) : String
+  + addFlower(name : String, price : String) : String
+  + reply(client : String, text : String) : void
+}
+
+QALM --|> QObject
+Shop --|> QObject
+BouquetBuilder --|> QObject
+ApiClient --|> QObject
+ShopServer --|> QObject
+CartModel --|> QALM
+
+ApiClient ..|> IShopTransport
+Shop *-- "1" BouquetBuilder : -m_builder
+Shop *-- "1" CartModel : -m_cart
+Shop o-- "1" ApiClient : -m_api
+
+BouquetBuilder ..> Packaging : <<use>>
+CartModel ..> Pricing : <<use>>
+ShopServer ..> Pricing : <<use>>
+@enduml
