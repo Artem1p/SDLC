@@ -10,6 +10,8 @@ Item {
     required property BouquetBuilder builder
     required property Shop shop
     signal openCart()
+    property bool preferMosaicTop: false
+    readonly property bool showGeneratedInTop: root.builder.generatedPhoto.length > 0 && !preferMosaicTop
 
     readonly property var stepTitles: ({
         flowers: "Цветы и количество",
@@ -64,18 +66,42 @@ Item {
             }
 
             BouquetMosaic {
-                visible: root.builder.stems > 0
+                visible: root.builder.stems > 0 && !root.showGeneratedInTop
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: -6
                 width: parent.height - 34
                 height: width
                 spec: root.builder.mosaic
             }
+            RoundedPhoto {
+                visible: root.showGeneratedInTop
+                anchors.centerIn: parent
+                width: parent.height - 20
+                height: width
+                radius: 18
+                decodeWidth: 600
+                source: root.builder.generatedPhoto
+                TapHandler { onTapped: photoSheet.openExisting() }
+            }
             Text {
-                visible: root.builder.stems > 0
+                visible: root.builder.stems > 0 && !root.showGeneratedInTop
                 anchors { left: parent.left; top: parent.top; margins: 12 }
                 text: "↻ поверни пальцем"
                 color: Theme.muted; font.pixelSize: 11; font.bold: true
+            }
+            Rectangle {
+                visible: root.builder.generatedPhoto.length > 0
+                anchors { right: parent.right; top: parent.top; margins: 10 }
+                width: toggleViewLbl.implicitWidth + 18; height: 26; radius: 13
+                color: "#ebffffff"
+                border.color: Theme.pink
+                Text {
+                    id: toggleViewLbl
+                    anchors.centerIn: parent
+                    text: root.preferMosaicTop ? "📸 Фото букета" : "◉ Вид сверху"
+                    color: Theme.brand; font.pixelSize: 11; font.bold: true
+                }
+                TapHandler { onTapped: root.preferMosaicTop = !root.preferMosaicTop }
             }
             Text {
                 visible: root.builder.stems === 0
@@ -146,13 +172,18 @@ Item {
                         root.builder.reset()
                         root.openCart()
                     } else if (last) {
-                        root.shop.cart.addBouquet(root.builder)
-                        added = true
+                        photoSheet.generateAndAdd()
                     } else {
                         root.builder.next()
                     }
                 }
-                Connections { target: root.builder; function onChanged() { nextButton.added = false } }
+                Connections {
+                    target: root.builder
+                    function onChanged() {
+                        nextButton.added = false
+                        root.preferMosaicTop = false
+                    }
+                }
                 contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 15; font.bold: true
                                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 background: Rectangle {
@@ -734,6 +765,155 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // ---------- Модальное окно генерации студийного фото перед добавлением в корзину ----------
+    Sheet {
+        id: photoSheet
+        property bool generating: false
+        property string photoUrl: ""
+        property string summarySnap: ""
+        property string packSnap: ""
+        property int totalSnap: 0
+
+        function generateAndAdd() {
+            generating = true
+            photoUrl = ""
+            summarySnap = root.builder.summary()
+            packSnap = root.builder.packSummary()
+            totalSnap = root.builder.total
+            open()
+            genTimer.restart()
+        }
+
+        function openExisting() {
+            generating = false
+            photoUrl = root.builder.generatedPhoto
+            summarySnap = root.builder.summary()
+            packSnap = root.builder.packSummary()
+            totalSnap = root.builder.total
+            open()
+        }
+
+        Timer {
+            id: genTimer
+            interval: 340
+            repeat: false
+            onTriggered: {
+                const url = root.builder.generatePhoto()
+                root.shop.cart.addBouquet(root.builder)
+                photoSheet.photoUrl = url
+                photoSheet.generating = false
+                nextButton.added = true
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: photoSheet.generating ? "Создаём фото вашего букета…" : "Ваш собранный букет"
+                color: Theme.ink; font.pixelSize: 19; font.bold: true
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(root.width - 56, 296)
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: 22
+                color: "#f4f2f0"
+                border.color: Theme.line
+
+                // Анимация во время генерации фото
+                Column {
+                    visible: photoSheet.generating
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "✨💐✨"
+                        font.pixelSize: 36
+                        SequentialAnimation on scale {
+                            running: photoSheet.generating
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 0.92; to: 1.08; duration: 420; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 1.08; to: 0.92; duration: 420; easing.type: Easing.InOutSine }
+                        }
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "Укладываем цветы в упаковку…"
+                        color: Theme.muted; font.pixelSize: 13; font.bold: true
+                    }
+                }
+
+                // Готовое сгенерированное студийное фото букета
+                RoundedPhoto {
+                    id: finalShot
+                    visible: !photoSheet.generating && photoSheet.photoUrl.length > 0
+                    anchors.fill: parent
+                    radius: 22
+                    decodeWidth: 720
+                    source: photoSheet.photoUrl
+                    opacity: visible ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                }
+            }
+
+            // Появляется сразу ПОСЛЕ генерации фото: подтверждение добавления в корзину
+            Rectangle {
+                visible: !photoSheet.generating
+                Layout.fillWidth: true
+                implicitHeight: 38
+                radius: 14
+                color: Theme.okSoft
+                Text {
+                    anchors.centerIn: parent
+                    text: "✓ Букет добавлен в корзину · " + photoSheet.totalSnap + " BYN"
+                    color: Theme.ok; font.pixelSize: 14; font.bold: true
+                }
+            }
+
+            Column {
+                visible: !photoSheet.generating
+                Layout.fillWidth: true
+                spacing: 3
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: photoSheet.summarySnap
+                    color: Theme.ink; font.pixelSize: 14; font.bold: true
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: photoSheet.packSnap
+                    color: Theme.muted; font.pixelSize: 12
+                }
+            }
+
+            PrimaryButton {
+                visible: !photoSheet.generating
+                Layout.fillWidth: true
+                text: "Перейти в корзину"
+                onClicked: {
+                    photoSheet.close()
+                    root.builder.reset()
+                    root.openCart()
+                }
+            }
+            PrimaryButton {
+                visible: !photoSheet.generating
+                Layout.fillWidth: true
+                secondary: true
+                text: "Остаться в конструкторе"
+                onClicked: photoSheet.close()
             }
         }
     }

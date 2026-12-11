@@ -472,6 +472,55 @@ private slots:
         QCOMPARE(msgs.last().toMap().value("text").toString(), QStringLiteral("И ленту пудрового цвета"));
         QTRY_VERIFY_WITH_TIMEOUT(!shop->chat().last().toMap().value("pending").toBool(), 5000);
     }
+
+    void customBouquetGeneratesStudioPhoto()
+    {
+        // проверяем генерацию студийного фото своего букета на настоящих фото цветов во всех 3 типах упаковки
+        server->setPackEnabled(QStringLiteral("box"), true);
+        server->setColorEnabled(0, true);
+
+        const QString realRose1 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_розовая.jpg");
+        const QString realRose2 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_белая.jpg");
+        if (QFileInfo::exists(realRose1) && QFileInfo::exists(realRose2)) {
+            QCOMPARE(server->addFlower(QStringLiteral("Роза пионовидная"), QStringLiteral("9"), false,
+                                       QUrl::fromLocalFile(realRose1).toString(), true), QString());
+            QCOMPARE(server->addFlower(QStringLiteral("Роза сливочная"), QStringLiteral("8"), false,
+                                       QUrl::fromLocalFile(realRose2).toString(), true), QString());
+        }
+
+        shop->api()->reconnect();
+        QTRY_VERIFY_WITH_TIMEOUT(shop->builder()->packs().contains(QStringLiteral("box")), 5000);
+        const int totalRows = shop->builder()->flowers()->rowCount();
+        QVERIFY(totalRows >= 2);
+        // ждём загрузки вырезанных PNG с сервера на клиент
+        const QString lastId = shop->builder()->flowers()->items().last().id;
+        QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(QUrl(fb::spriteUrl(lastId)).toLocalFile()), 5000);
+
+        shop->builder()->reset();
+        FlowerListModel* fl = shop->builder()->flowers();
+        fl->setCount(totalRows - 2, 9);
+        fl->setCount(totalRows - 1, 6);
+
+        for (const QPair<QString, int>& cfg : { qMakePair(QStringLiteral("basket"), 3),
+                                                qMakePair(QStringLiteral("box"), 1),
+                                                qMakePair(QStringLiteral("paper"), 1) }) {
+            shop->builder()->setPack(cfg.first);
+            shop->builder()->setColorIndex(cfg.second);
+            const QString url = shop->builder()->generatePhoto();
+            QVERIFY2(!url.isEmpty(), qPrintable(cfg.first));
+            const QString local = QUrl(url).toLocalFile();
+            QVERIFY(QFileInfo::exists(local));
+            const QImage rendered(local);
+            QCOMPARE(rendered.width(), 720);
+            QCOMPARE(rendered.height(), 720);
+        }
+
+        shop->cart()->clear();
+        shop->cart()->addBouquet(shop->builder());
+        QCOMPARE(shop->cart()->count(), 1);
+        const QVariantMap prev = shop->cart()->index(0).data(CartModel::PreviewRole).toMap();
+        QVERIFY(!prev.value(QStringLiteral("photo")).toString().isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestNetwork)

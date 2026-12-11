@@ -31,6 +31,8 @@ qt_add_executable(FlowerBox
     src/main.cpp
     src/models/FlowerListModel.h
     src/models/FlowerListModel.cpp
+    src/models/BouquetPhoto.h
+    src/models/BouquetPhoto.cpp
     src/models/BouquetBuilder.h
     src/models/BouquetBuilder.cpp
     src/models/ProductListModel.h
@@ -53,7 +55,9 @@ set_source_files_properties(qml/Theme.qml qml/Nav.qml qml/UserData.qml PROPERTIE
 # картинки упаковки; фото цветов загружает флорист в панели сервера
 file(GLOB FB_PICTURES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
     resources/pack/*.png
-    resources/pack/photos/*.jpg)
+    resources/pack/photos/*.jpg
+    resources/flowers/roseRed.png
+    resources/flowers/euca.png)
 
 qt_add_qml_module(FlowerBox
     URI FlowerBox
@@ -176,9 +180,10 @@ if(NOT ANDROID)
 
     # сквозной тест: модели приложения + настоящий сервер на localhost
     qt_add_executable(tst_network tests/tst_network.cpp
-        src/models/FlowerListModel.cpp src/models/BouquetBuilder.cpp src/models/ProductListModel.cpp
+        src/models/FlowerListModel.cpp src/models/BouquetPhoto.cpp src/models/BouquetBuilder.cpp src/models/ProductListModel.cpp
         src/models/CartModel.cpp src/models/Shop.cpp src/net/ApiClient.cpp
         src/server/HttpServer.cpp src/server/TelegramBot.cpp src/server/ShopServer.cpp src/server/FlowerImage.cpp)
+    qt_add_resources(tst_network "tst_pack_res" PREFIX "/qt/qml/FlowerBox" BASE "." FILES ${FB_PICTURES})
     target_include_directories(tst_network PRIVATE src)
     target_link_libraries(tst_network PRIVATE flowerbox_core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Test)
     add_test(NAME tst_network COMMAND tst_network)

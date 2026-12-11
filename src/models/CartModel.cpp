@@ -101,6 +101,8 @@ void CartModel::addBouquet(BouquetBuilder* builder)
 {
     if (!builder || builder->stems() == 0)
         return;
+    if (builder->generatedPhoto().isEmpty())
+        builder->generatePhoto();
     append({ -1, {}, {}, tr("Мой букет"), builder->summary() + '\n' + builder->packSummary(), builder->total(), 1,
              builder->preview(), QStringLiteral("#f6f0ff"), QStringLiteral("#ffe6ee"),
              fb::recipeToJson(builder->recipe()).toVariantMap() });

@@ -40,6 +40,8 @@ class BouquetBuilder : public QObject {
 
     // Картинка букета: раскладка цветов и слои упаковки, их рисует BouquetPreview.qml
     Q_PROPERTY(QVariantMap preview READ preview NOTIFY changed)
+    // Сгенерированное студийное фото собранного покупателем букета (file:///...jpg)
+    Q_PROPERTY(QString generatedPhoto READ generatedPhoto NOTIFY photoChanged)
     // Букет сверху для «Собери сам»: точки цветов, упаковка и её цвет, их рисует BouquetMosaic.qml
     Q_PROPERTY(QVariantMap mosaic READ mosaic NOTIFY changed)
 
@@ -79,6 +81,8 @@ public:
     const fb::BuilderSettings& settings() const { return m_settings; }
 
     QVariantMap preview() const;
+    QString generatedPhoto() const { return m_generatedPhoto; }
+    Q_INVOKABLE QString generatePhoto();
     QVariantMap mosaic() const;
     // состав и упаковка — по ним сервер сам пересчитывает цену заказа
     fb::BouquetRecipe recipe() const;
@@ -91,9 +95,11 @@ public:
 
 signals:
     void changed();
+    void photoChanged();
 
 private:
     void onCountsChanged();
+    void clearGeneratedPhoto();
     int packPrice() const;
 
     FlowerListModel m_flowers;
@@ -104,5 +110,7 @@ private:
     bool m_sheetsTouched = false;
     int m_boxIndex = -1;
     int m_colorIndex = 0;
+    QString m_generatedPhoto;
+    int m_photoSeq = 0;
     fb::BuilderSettings m_settings = fb::defaultBuilderSettings();
 };

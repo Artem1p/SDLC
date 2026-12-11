@@ -101,8 +101,12 @@ Item {
                                 spec: line.preview
                             }
                             TapHandler {
-                                enabled: !line.custom
-                                onTapped: Nav.open("product", { productId: line.productId })
+                                onTapped: {
+                                    if (line.custom)
+                                        customView.show(line.title, line.details, line.price * line.quantity, (line.preview || {}).photo || "")
+                                    else
+                                        Nav.open("product", { productId: line.productId })
+                                }
                             }
                         }
                         ColumnLayout {
@@ -256,5 +260,34 @@ Item {
 
     CheckoutSheet {
         id: checkout
-        shop: root.shop    }
+        shop: root.shop
+    }
+
+    // Просмотр полного сгенерированного фото своего букета из корзины
+    Sheet {
+        id: customView
+        property string bouquetTitle: ""
+        property string bouquetDetails: ""
+        property int bouquetSum: 0
+        property string photoUrl: ""
+        function show(t, d, s, p) {
+            bouquetTitle = t; bouquetDetails = d; bouquetSum = s; photoUrl = p
+            open()
+        }
+        contentItem: ColumnLayout {
+            spacing: 12
+            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: customView.bouquetTitle; color: Theme.ink; font.pixelSize: 19; font.bold: true }
+            Rectangle {
+                visible: customView.photoUrl.length > 0
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.min(root.width - 56, 296)
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: 22; color: "#f4f2f0"; border.color: Theme.line
+                RoundedPhoto { anchors.fill: parent; radius: 22; decodeWidth: 720; source: customView.photoUrl }
+            }
+            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: customView.bouquetDetails; color: Theme.muted; font.pixelSize: 13 }
+            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: customView.bouquetSum + " BYN"; color: Theme.brand; font.pixelSize: 18; font.bold: true }
+            PrimaryButton { Layout.fillWidth: true; secondary: true; text: "Закрыть"; onClicked: customView.close() }
+        }
+    }
 }

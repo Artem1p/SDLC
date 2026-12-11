@@ -1,12 +1,17 @@
 #include "models/BouquetBuilder.h"
 
+#include <QDateTime>
+#include <QDir>
 #include <QHash>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QVariantMap>
 
 #include <algorithm>
 
 #include "core/BouquetLayout.h"
 #include "core/Packaging.h"
+#include "models/BouquetPhoto.h"
 
 BouquetBuilder::BouquetBuilder(QObject* parent)
     : QObject(parent)
@@ -74,11 +79,20 @@ int BouquetBuilder::total() const
     return m_flowers.sum() + (packChosen ? packPrice() : 0);
 }
 
+void BouquetBuilder::clearGeneratedPhoto()
+{
+    if (m_generatedPhoto.isEmpty())
+        return;
+    m_generatedPhoto.clear();
+    emit photoChanged();
+}
+
 void BouquetBuilder::setArrangement(const QString& a)
 {
     if (a == m_arrangement)
         return;
     m_arrangement = a;
+    clearGeneratedPhoto();
     emit changed();
 }
 
@@ -90,6 +104,7 @@ void BouquetBuilder::setPack(const QString& p)
     // корзине по умолчанию подходит натуральный крафт
     if (m_pack == QLatin1String("basket") && m_colorIndex == 0 && m_settings.colorEnabled(fb::kKraftColor))
         m_colorIndex = fb::kKraftColor;
+    clearGeneratedPhoto();
     emit changed();
 }
 
@@ -111,6 +126,7 @@ void BouquetBuilder::setSheets(int n)
         return;
     m_sheets = n;
     m_sheetsTouched = true;
+    clearGeneratedPhoto();
     emit changed();
 }
 
@@ -131,6 +147,7 @@ void BouquetBuilder::setBoxIndex(int i)
     if (i < 0 || i >= fb::boxSizes().size() || fb::boxSizes()[i].maxStems < stems() || i == m_boxIndex)
         return;
     m_boxIndex = i;
+    clearGeneratedPhoto();
     emit changed();
 }
 
@@ -151,6 +168,7 @@ void BouquetBuilder::setColorIndex(int i)
     if (i == m_colorIndex || !m_settings.colorEnabled(i))
         return;
     m_colorIndex = i;
+    clearGeneratedPhoto();
     emit changed();
 }
 
@@ -207,8 +225,40 @@ QVariantMap BouquetBuilder::preview() const
 
     // до шага упаковки букет показывается в бумаге; лишние листы видны как веер, но не больше трёх
     const bool packChosen = steps().indexOf(QStringLiteral("pack")) <= m_step;
-    return fb::previewSpec(heads, greens, m_arrangement, packChosen ? m_pack : QStringLiteral("paper"),
-                           m_colorIndex, std::clamp(m_sheets - fb::kMinSheets, 0, 3));
+    QVariantMap spec = fb::previewSpec(heads, greens, m_arrangement, packChosen ? m_pack : QStringLiteral("paper"),
+                                       m_colorIndex, std::clamp(m_sheets - fb::kMinSheets, 0, 3));
+    if (!m_generatedPhoto.isEmpty())
+        spec.insert(QStringLiteral("photo"), m_generatedPhoto);
+    return spec;
+}
+
+QString BouquetBuilder::generatePhoto()
+{
+    if (stems() == 0)
+        return {};
+    QList<fb::StemGroup> heads;
+    QList<fb::StemGroup> greens;
+    for (const FlowerListModel::Flower& f : m_flowers.items())
+        if (f.count > 0)
+            (f.green ? greens : heads) << fb::StemGroup { f.id, f.count };
+
+    const QImage img = fb::renderBouquetPhoto(heads, greens, m_arrangement, m_pack, m_colorIndex,
+                                              std::clamp(m_sheets - fb::kMinSheets, 0, 3));
+    if (img.isNull())
+        return {};
+
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/generated");
+    QDir().mkpath(dir);
+    const QString path = QStringLiteral("%1/bouquet_%2_%3.jpg")
+                             .arg(dir)
+                             .arg(QDateTime::currentMSecsSinceEpoch())
+                             .arg(++m_photoSeq);
+    if (!img.save(path, "JPG", 90))
+        return {};
+
+    m_generatedPhoto = QUrl::fromLocalFile(path).toString();
+    emit photoChanged();
+    return m_generatedPhoto;
 }
 
 QVariantMap BouquetBuilder::mosaic() const
@@ -261,6 +311,7 @@ QString BouquetBuilder::packSummary() const
 
 void BouquetBuilder::onCountsChanged()
 {
+    clearGeneratedPhoto();
     // Пока пользователь сам не менял число листов, держим его равным минимуму
     if (!m_sheetsTouched || m_sheets == 0)
         m_sheets = minSheets();
@@ -297,5 +348,6 @@ void BouquetBuilder::reset()
     m_sheetsTouched = false;
     m_sheets = 0;
     m_colorIndex = int(m_settings.colors.indexOf(true));
+    clearGeneratedPhoto();
     emit changed();
 }
