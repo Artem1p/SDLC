@@ -797,8 +797,7 @@ Item {
             open()
         }
 
-        Timer {
-            id: genTimer
+        property Timer genTimer: Timer {
             interval: 340
             repeat: false
             onTriggered: {
@@ -810,8 +809,16 @@ Item {
             }
         }
 
-        contentItem: ColumnLayout {
-            spacing: 12
+        contentItem: Flickable {
+            implicitHeight: sheetCol.implicitHeight
+            contentHeight: implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: sheetCol
+                width: parent.width
+                spacing: 12
 
             Text {
                 Layout.fillWidth: true
@@ -914,6 +921,7 @@ Item {
                 secondary: true
                 text: "Остаться в конструкторе"
                 onClicked: photoSheet.close()
+            }
             }
         }
     }

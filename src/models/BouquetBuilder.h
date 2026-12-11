@@ -86,8 +86,8 @@ public:
     QVariantMap mosaic() const;
     // состав и упаковка — по ним сервер сам пересчитывает цену заказа
     fb::BouquetRecipe recipe() const;
-    QString summary() const;      // «7 роз + 5 пионов · эвкалипт»
-    QString packSummary() const;   // «коробка M · лавандовая»
+    Q_INVOKABLE QString summary() const;      // «7 роз + 5 пионов · эвкалипт»
+    Q_INVOKABLE QString packSummary() const;   // «коробка M · лавандовая»
 
     Q_INVOKABLE void next();
     Q_INVOKABLE void back();
