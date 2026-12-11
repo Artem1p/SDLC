@@ -9,11 +9,12 @@ Item {
     property int decodeWidth: 1000   // до какой ширины уменьшать при загрузке — экономит память
     property real zoom: 1            // 1 — фото целиком, больше — крупный план середины
     readonly property bool ready: source.length > 0 && image.status === Image.Ready
+    readonly property bool useMask: GraphicsInfo.api !== GraphicsInfo.Software && radius > 0
 
     Item {
         id: frame
         anchors.fill: parent
-        visible: false
+        visible: root.ready && !root.useMask
         clip: true
         Image {
             id: image
@@ -31,12 +32,12 @@ Item {
         id: mask
         anchors.fill: parent
         visible: false
-        layer.enabled: true
+        layer.enabled: root.useMask
         Rectangle { anchors.fill: parent; radius: root.radius }
     }
     MultiEffect {
         anchors.fill: parent
-        visible: root.ready
+        visible: root.ready && root.useMask
         source: frame
         maskEnabled: true
         maskSource: mask

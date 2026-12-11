@@ -35,6 +35,7 @@ class BouquetBuilder : public QObject {
     Q_PROPERTY(int basketPrice READ basketPrice NOTIFY changed)
     Q_PROPERTY(int colorIndex READ colorIndex WRITE setColorIndex NOTIFY changed)
     Q_PROPERTY(QVariantList colors READ colors NOTIFY changed)
+    Q_PROPERTY(QStringList kindGroups READ kindGroups NOTIFY changed)
     Q_PROPERTY(QStringList packs READ packs NOTIFY changed)   // упаковки в продаже
 
     // Картинка букета: раскладка цветов и слои упаковки, их рисует BouquetPreview.qml
@@ -70,6 +71,8 @@ public:
     int colorIndex() const { return m_colorIndex; }
     void setColorIndex(int i);
     QVariantList colors() const;
+    QStringList kindGroups() const;
+    Q_INVOKABLE QString packPhoto(const QString& pack) const;
     QStringList packs() const { return m_settings.packs; }
     // цветы, цены, упаковки и цвета с сервера
     void applySettings(const fb::BuilderSettings& s);

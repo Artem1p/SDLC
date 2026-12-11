@@ -156,12 +156,46 @@ void BouquetBuilder::setColorIndex(int i)
 
 QVariantList BouquetBuilder::colors() const
 {
-    // только цвета в продаже; index — номер цвета для colorIndex и картинок упаковки
+    // только варианты в продаже; каждый вариант несёт реальное фото, вид/фактуру и цвет
     QVariantList list;
-    for (int i = 0; i < fb::packColors().size(); ++i)
-        if (m_settings.colorEnabled(i))
-            list << QVariantMap { { "name", fb::packColors()[i].name }, { "color", fb::packColors()[i].hex }, { "index", i } };
+    const QList<fb::PackVariant>& variants = fb::packVariants(m_pack);
+    const QString photosBase = (fb::packBase().isEmpty() ? QStringLiteral("qrc:/qt/qml/FlowerBox/resources/pack/") : fb::packBase())
+                               + QStringLiteral("photos/");
+    for (int i = 0; i < fb::packColors().size(); ++i) {
+        if (!m_settings.colorEnabled(i))
+            continue;
+        const fb::PackVariant v = variants.value(i);
+        list << QVariantMap {
+            { "name", fb::packColors()[i].name },
+            { "color", fb::packColors()[i].hex },
+            { "index", i },
+            { "title", v.title },
+            { "kind", v.kind },
+            { "group", v.group },
+            { "photo", photosBase + v.photo }
+        };
+    }
     return list;
+}
+
+QStringList BouquetBuilder::kindGroups() const
+{
+    QStringList groups { QStringLiteral("Все") };
+    const QList<fb::PackVariant>& variants = fb::packVariants(m_pack);
+    for (int i = 0; i < fb::packColors().size(); ++i) {
+        if (!m_settings.colorEnabled(i))
+            continue;
+        const QString g = variants.value(i).group;
+        if (!g.isEmpty() && !groups.contains(g))
+            groups << g;
+    }
+    return groups;
+}
+
+QString BouquetBuilder::packPhoto(const QString& pack) const
+{
+    const QString base = fb::packBase().isEmpty() ? QStringLiteral("qrc:/qt/qml/FlowerBox/resources/pack/") : fb::packBase();
+    return base + QStringLiteral("photos/") + fb::packTypePhoto(pack);
 }
 
 QVariantMap BouquetBuilder::preview() const
@@ -216,12 +250,13 @@ QString BouquetBuilder::summary() const
 QString BouquetBuilder::packSummary() const
 {
     const QString color = fb::packColors().value(m_colorIndex).adjective;
+    const QString kind = fb::packVariants(m_pack).value(m_colorIndex).kind.toLower();
     if (m_pack == QLatin1String("basket"))
-        return QStringLiteral("корзина %1 · %2").arg(basketSize(), color);
+        return QStringLiteral("корзина %1 (%2) · %3").arg(basketSize(), kind, color);
     if (m_pack == QLatin1String("box") && m_boxIndex >= 0)
-        return QStringLiteral("коробка %1 · %2").arg(fb::boxSizes()[m_boxIndex].id, color);
-    return QStringLiteral("бумага, %1 %2 · %3")
-        .arg(m_sheets).arg(fb::plural(m_sheets, QStringLiteral("лист"), QStringLiteral("листа"), QStringLiteral("листов")), color);
+        return QStringLiteral("коробка %1 (%2) · %3").arg(fb::boxSizes()[m_boxIndex].id, kind, color);
+    return QStringLiteral("бумага (%1), %2 %3 · %4")
+        .arg(kind).arg(m_sheets).arg(fb::plural(m_sheets, QStringLiteral("лист"), QStringLiteral("листа"), QStringLiteral("листов")), color);
 }
 
 void BouquetBuilder::onCountsChanged()

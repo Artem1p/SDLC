@@ -264,7 +264,6 @@ Flickable {
                         { e: "💳", t: "Способы оплаты", page: "payments" },
                         { e: "🔔", t: "Уведомления", page: "settings" },
                         { e: "💬", t: "Поддержка", page: "support" },
-                        { e: "🖥", t: root.shop.api.online ? "Сервер · подключён" : "Сервер · нет связи", page: "server" },
                         { e: "🌸", t: "О приложении", page: "about" },
                         { e: "📄", t: "Политика конфиденциальности", page: "policy" }
                     ]
@@ -278,7 +277,7 @@ Flickable {
                             anchors.rightMargin: 12
                             spacing: 12
                             Rectangle { width: 34; height: 34; radius: 11; color: Theme.soft; Text { anchors.centerIn: parent; text: modelData.e; font.pixelSize: 15 } }
-                            Text { Layout.fillWidth: true; text: modelData.t; color: Theme.ink; font.pixelSize: 15; font.bold: true }
+                            Text { Layout.fillWidth: true; text: modelData.t; elide: Text.ElideRight; color: Theme.ink; font.pixelSize: 15; font.bold: true }
                             Text { text: "›"; color: Theme.muted; font.pixelSize: 24 }
                         }
                         TapHandler { onTapped: Nav.open(modelData.page, {}) }

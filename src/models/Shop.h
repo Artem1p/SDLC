@@ -35,7 +35,7 @@ class Shop : public QObject {
     Q_PROPERTY(int productTotal READ productTotal NOTIFY catalogChanged)
     // История заказов для профиля, новые сверху (REQ-FUNC-010)
     Q_PROPERTY(QVariantList orders READ orders NOTIFY ordersChanged)
-    // Переписка с флористом (только при связи с сервером)
+    // Переписка с флористом, включая сообщения в офлайн-очереди до подключения сервера
     Q_PROPERTY(QVariantList chat READ chat NOTIFY chatChanged)
     // О магазине: name, phone, address, hours, slots (интервалы доставки на сейчас), deliveryMinutes
     Q_PROPERTY(QVariantMap info READ info NOTIFY infoChanged)
@@ -53,7 +53,7 @@ public:
     int favoritesTotal() const;
     int productTotal() const { return int(fb::products().size()); }
     QVariantList orders() const { return m_orders; }
-    QVariantList chat() const { return m_chat; }
+    QVariantList chat() const;
     QVariantMap info() const { return m_info; }
 
     Q_INVOKABLE bool isFavorite(int productId) const { return m_liked.contains(productId); }
@@ -83,7 +83,7 @@ public:
     // свежие интервалы доставки — перед оформлением заказа
     Q_INVOKABLE void refreshInfo();
 
-    // false — нет связи, сообщение не отправлено
+    // Отправляет сообщение в поддержку (если связи нет — сохраняет в очередь и досылает при подключении)
     Q_INVOKABLE bool sendChat(const QString& text, const QString& name);
 
     // Вход по номеру: код приходит в Telegram (или показывается, если бот не настроен / нет сервера)
@@ -128,6 +128,7 @@ private:
     void loadCatalog();
     void refreshOrders();
     void refreshChat();
+    void flushPendingChat();
     void loadBuilder();
     void repriceCart();
     void downloadCustomFlowers(const fb::BuilderSettings& settings);
@@ -144,6 +145,9 @@ private:
     QVariantMap m_userReviews;                 // свои отзывы без сервера: id букета → список
     QHash<int, QVariantList> m_remoteReviews;  // отзывы с сервера
     QVariantList m_chat;
+    QVariantList m_pendingChat;
+    bool m_flushingChat = false;
+    bool m_chatSynced = false;
     QVariantMap m_info;
     int m_chatAfter = 0;
     int m_nextOrder = 1043;

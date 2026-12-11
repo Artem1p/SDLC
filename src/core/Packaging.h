@@ -35,6 +35,16 @@ struct PackColor {
 const QList<PackColor>& packColors();
 inline constexpr int kKraftColor = 3;   // натуральный цвет корзины
 
+// Конкретный вариант оформления упаковки: отличается не только цветом, но и видом/фактурой/формой
+struct PackVariant {
+    QString title;   // название карточки: «Пудровая матовая», «Розовая глянцевая», «Бархатный цилиндр»
+    QString kind;    // вид/фактура: «Матовая плёнка», «Глянцевый перламутр», «Полупрозрачная калька»…
+    QString group;   // фильтр вида: «Матовая», «Глянцевая», «Шляпная», «Бархат»…
+    QString photo;   // имя фото в resources/pack/photos/
+};
+QString packTypePhoto(const QString& pack);
+const QList<PackVariant>& packVariants(const QString& pack);
+
 // Форма слова для числа: 1 роза, 2 розы, 5 роз
 QString plural(int n, const QString& one, const QString& few, const QString& many);
 

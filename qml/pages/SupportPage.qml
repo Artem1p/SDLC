@@ -3,18 +3,22 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import FlowerBox
 
-// Поддержка: чат с флористом магазина. Сообщения уходят на сервер, флорист отвечает из панели.
-// Без связи сообщение не отправляется — приложение не придумывает ответы.
+// Поддержка: чат с флористом магазина. Сообщения можно писать всегда: при отсутствии сети они
+// сохраняются в очереди и автоматически доставляются на сервер, как только связь восстановится.
 SubPage {
     id: root
     required property Shop shop
     readonly property bool live: shop.api.online
     readonly property var greeting: ({ mine: false, text: "Здравствуйте! Напишите вопрос о заказе, букете или доставке — флорист ответит здесь.", time: "" })
     readonly property var messages: [greeting].concat(
-        shop.chat.map(m => ({ mine: m.from === "client", text: m.text, time: Qt.formatTime(new Date(m.time), "hh:mm") })))
+        shop.chat.map(m => ({
+            mine: m.from === "client",
+            text: m.text,
+            time: Qt.formatTime(new Date(m.time), "hh:mm") + (m.pending ? " · отправится при подключении" : (m.from === "client" ? " ✓" : ""))
+        })))
 
     title: "Поддержка"
-    subtitle: live ? "● на связи с магазином" : "○ нет связи с магазином"
+    subtitle: live ? "● флорист на связи" : "чат с флористом магазина"
 
     function send(text) {
         text = text.trim()
@@ -25,11 +29,8 @@ SubPage {
             error.text = "Сообщение слишком длинное — до 1000 символов"
             return
         }
-        if (!shop.sendChat(text, UserData.loggedIn ? UserData.name : "")) {
-            error.text = "Нет связи с магазином — сообщение не отправлено. Попробуйте позже"
-            return
-        }
-        input.text = ""
+        if (shop.sendChat(text, UserData.loggedIn ? UserData.name : ""))
+            input.text = ""
     }
 
     ColumnLayout {

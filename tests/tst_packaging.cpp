@@ -47,6 +47,26 @@ private slots:
     {
         QCOMPARE(fb::smallestFitting(fb::boxSizes(), 52), -1);
     }
+
+    void variantsDifferByKindAndPhoto()
+    {
+        for (const QString& pack : { QStringLiteral("paper"), QStringLiteral("box"), QStringLiteral("basket") }) {
+            QVERIFY(fb::packTypePhoto(pack).endsWith(QLatin1String(".jpg")));
+            const auto& list = fb::packVariants(pack);
+            QCOMPARE(list.size(), fb::packColors().size());
+            QSet<QString> photos;
+            QSet<QString> kinds;
+            for (const fb::PackVariant& v : list) {
+                QVERIFY(!v.title.isEmpty() && !v.kind.isEmpty() && !v.group.isEmpty());
+                QVERIFY(v.photo.endsWith(QLatin1String(".jpg")));
+                photos.insert(v.photo);
+                kinds.insert(v.kind);
+            }
+            // у каждого варианта своё реальное фото и разные виды/фактуры (матовая, глянцевая, бархат и т.д.)
+            QCOMPARE(photos.size(), list.size());
+            QVERIFY(kinds.size() >= 4);
+        }
+    }
 };
 
 QTEST_APPLESS_MAIN(TestPackaging)

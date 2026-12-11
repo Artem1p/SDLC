@@ -15,7 +15,9 @@ Item {
         flowers: "Цветы и количество",
         arrange: "Как расположить цветы?",
         pack: "Во что упаковать?",
-        color: "Цвет упаковки"
+        color: root.builder.pack === "box" ? "Вид и цвет коробки"
+             : root.builder.pack === "basket" ? "Вид и цвет корзины"
+             : "Вид и цвет бумаги"
     })
 
     ColumnLayout {
@@ -286,18 +288,104 @@ Item {
         }
     }
 
-    // ---------- шаг 3: упаковка столбиком ----------
+    // Горизонтальная лента реальных фото видов и цветов внутри выбранной карточки упаковки
+    Component {
+        id: inlineVariantStrip
+        ColumnLayout {
+            spacing: 6
+            Text {
+                text: root.builder.pack === "box" ? "Вид и цвет коробки:"
+                    : root.builder.pack === "basket" ? "Вид и плетение корзины:"
+                    : "Вид и фактура бумаги:"
+                color: Theme.muted; font.pixelSize: 12; font.bold: true
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 126
+                orientation: ListView.Horizontal
+                spacing: 8
+                clip: true
+                model: root.builder.colors
+                delegate: Rectangle {
+                    id: miniVar
+                    required property var modelData
+                    readonly property bool chosen: root.builder.colorIndex === modelData.index
+                    width: 118
+                    height: 124
+                    radius: 14
+                    color: chosen ? "#fff5f8" : "white"
+                    border.width: chosen ? 2 : 1
+                    border.color: chosen ? Theme.brand : Theme.line
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        spacing: 4
+
+                        Item {
+                            width: parent.width
+                            height: 76
+                            RoundedPhoto {
+                                anchors.fill: parent
+                                radius: 10
+                                decodeWidth: 260
+                                source: miniVar.modelData.photo
+                            }
+                            Rectangle {
+                                visible: miniVar.chosen
+                                anchors { right: parent.right; top: parent.top; margins: 4 }
+                                width: 20; height: 20; radius: 10
+                                color: Theme.brand
+                                Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: 11; font.bold: true }
+                            }
+                        }
+
+                        Row {
+                            width: parent.width
+                            spacing: 4
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 9; height: 9; radius: 4.5
+                                color: miniVar.modelData.color
+                                border.color: Qt.darker(miniVar.modelData.color, 1.25)
+                            }
+                            Text {
+                                width: parent.width - 13
+                                text: miniVar.modelData.title
+                                elide: Text.ElideRight
+                                color: miniVar.chosen ? Theme.brand : Theme.ink
+                                font.pixelSize: 11; font.bold: true
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: miniVar.modelData.kind
+                            elide: Text.ElideRight
+                            color: Theme.muted
+                            font.pixelSize: 10
+                        }
+                    }
+
+                    TapHandler { onTapped: root.builder.colorIndex = miniVar.modelData.index }
+                }
+            }
+        }
+    }
+
+    // ---------- шаг 3: упаковка столбиком с реальными фото ----------
     Component {
         id: packStep
         Flickable {
             clip: true
-            contentHeight: packColumn.implicitHeight
+            contentHeight: packColumn.implicitHeight + 8
+            boundsBehavior: Flickable.StopAtBounds
             ColumnLayout {
                 id: packColumn
                 width: parent.width
                 spacing: 10
 
-                // Бумага: минимум листов по числу стеблей
+                // Бумага: реальное фото, минимум листов по числу стеблей + лента видов бумаги
                 Card {
                     visible: root.builder.packs.indexOf("paper") >= 0
                     Layout.fillWidth: true
@@ -307,9 +395,36 @@ Item {
                     ColumnLayout {
                         id: paperBody
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                        spacing: 8
-                        Text { text: "📜  Бумага"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
-                        Text { text: "2 BYN за лист"; color: Theme.muted; font.pixelSize: 12 }
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Rectangle {
+                                Layout.preferredWidth: 76
+                                Layout.preferredHeight: 76
+                                radius: 16
+                                color: "white"
+                                border.color: Theme.line
+                                RoundedPhoto {
+                                    anchors.fill: parent
+                                    radius: 16
+                                    decodeWidth: 260
+                                    source: root.builder.packPhoto("paper")
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Text { text: "Бумага и плёнка"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: "Матовая, глянцевая, калька, жатая тишью и крафт"
+                                    color: Theme.muted; font.pixelSize: 12
+                                }
+                                Text { text: "2 BYN за лист"; color: Theme.brand; font.pixelSize: 12; font.bold: true }
+                            }
+                        }
                         RowLayout {
                             visible: root.builder.pack === "paper"
                             Layout.fillWidth: true
@@ -339,31 +454,16 @@ Item {
                                       : "✗ Мало листов: нужно минимум " + root.builder.minSheets
                             }
                         }
-                    }
-                }
-
-                // Корзина: размер подбирается сам
-                Card {
-                    visible: root.builder.packs.indexOf("basket") >= 0
-                    Layout.fillWidth: true
-                    selected: root.builder.pack === "basket"
-                    implicitHeight: basketBody.implicitHeight + 24
-                    TapHandler { onTapped: root.builder.pack = "basket" }
-                    ColumnLayout {
-                        id: basketBody
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                        spacing: 4
-                        Text { text: "🧺  Корзина"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
-                        Text {
+                        Loader {
+                            active: root.builder.pack === "paper"
+                            visible: active
                             Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            text: "Подойдёт размер " + root.builder.basketSize + " — " + root.builder.basketPrice + " BYN"
-                            color: Theme.muted; font.pixelSize: 12
+                            sourceComponent: inlineVariantStrip
                         }
                     }
                 }
 
-                // Коробка: размеры, в которые букет не помещается, недоступны
+                // Подарочная коробка: реальное фото, размеры S/M/L/XL + лента видов коробок
                 Card {
                     visible: root.builder.packs.indexOf("box") >= 0
                     Layout.fillWidth: true
@@ -373,8 +473,36 @@ Item {
                     ColumnLayout {
                         id: boxBody
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                        spacing: 8
-                        Text { text: "🎁  Подарочная коробка"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Rectangle {
+                                Layout.preferredWidth: 76
+                                Layout.preferredHeight: 76
+                                radius: 16
+                                color: "white"
+                                border.color: Theme.line
+                                RoundedPhoto {
+                                    anchors.fill: parent
+                                    radius: 16
+                                    decodeWidth: 260
+                                    source: root.builder.packPhoto("box")
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Text { text: "Подарочная коробка"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: "Шляпные с бантом, бархатные цилиндры, квадратные и сумочки"
+                                    color: Theme.muted; font.pixelSize: 12
+                                }
+                                Text { text: "от 20 BYN по размеру букета"; color: Theme.brand; font.pixelSize: 12; font.bold: true }
+                            }
+                        }
                         RowLayout {
                             visible: root.builder.pack === "box"
                             Layout.fillWidth: true
@@ -385,7 +513,7 @@ Item {
                                     required property var modelData
                                     required property int index
                                     Layout.fillWidth: true
-                                    implicitHeight: 70
+                                    implicitHeight: 68
                                     radius: 14
                                     opacity: modelData.fits ? 1 : 0.4
                                     selected: root.builder.boxIndex === index
@@ -402,39 +530,211 @@ Item {
                                 }
                             }
                         }
+                        Loader {
+                            active: root.builder.pack === "box"
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: inlineVariantStrip
+                        }
+                    }
+                }
+
+                // Корзина: реальное фото, автоподбор размера + лента видов корзин
+                Card {
+                    visible: root.builder.packs.indexOf("basket") >= 0
+                    Layout.fillWidth: true
+                    selected: root.builder.pack === "basket"
+                    implicitHeight: basketBody.implicitHeight + 24
+                    TapHandler { onTapped: root.builder.pack = "basket" }
+                    ColumnLayout {
+                        id: basketBody
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                        spacing: 10
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Rectangle {
+                                Layout.preferredWidth: 76
+                                Layout.preferredHeight: 76
+                                radius: 16
+                                color: "white"
+                                border.color: Theme.line
+                                RoundedPhoto {
+                                    anchors.fill: parent
+                                    radius: 16
+                                    decodeWidth: 260
+                                    source: root.builder.packPhoto("basket")
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Text { text: "Плетёная корзина"; color: Theme.ink; font.pixelSize: 15; font.bold: true }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: "Ивовая лоза, белёное лукошко, ротанг и деревянное кашпо"
+                                    color: Theme.muted; font.pixelSize: 12
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: "Размер " + root.builder.basketSize + " — " + root.builder.basketPrice + " BYN"
+                                    color: Theme.brand; font.pixelSize: 12; font.bold: true
+                                }
+                            }
+                        }
+                        Loader {
+                            active: root.builder.pack === "basket"
+                            visible: active
+                            Layout.fillWidth: true
+                            sourceComponent: inlineVariantStrip
+                        }
                     }
                 }
             }
         }
     }
 
-    // ---------- шаг 4: цвет упаковки ----------
+    // ---------- шаг 4: галерея реальных фото видов и цветов выбранной упаковки ----------
     Component {
         id: colorStep
-        GridLayout {
-            columns: 4
-            rowSpacing: 14
-            Repeater {
-                model: root.builder.colors
-                delegate: Column {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    spacing: 5
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 46; height: 46; radius: 23
-                        color: modelData.color
-                        border.width: root.builder.colorIndex === modelData.index ? 3 : 1
-                        border.color: root.builder.colorIndex === modelData.index ? Theme.brand : Theme.line
-                        TapHandler { onTapped: root.builder.colorIndex = modelData.index }
-                    }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name
-                           color: root.builder.colorIndex === modelData.index ? Theme.brand : Theme.muted
-                           font.pixelSize: 11; font.bold: true }
+        ColumnLayout {
+            id: colorRoot
+            property string groupFilter: "Все"
+            readonly property var filteredColors: root.builder.colors.filter(
+                c => colorRoot.groupFilter === "Все" || c.group === colorRoot.groupFilter)
+
+            Connections {
+                target: root.builder
+                function onChanged() {
+                    if (root.builder.kindGroups.indexOf(colorRoot.groupFilter) < 0)
+                        colorRoot.groupFilter = "Все"
                 }
             }
-            Item { Layout.fillHeight: true; Layout.columnSpan: 4 }
+
+            spacing: 8
+
+            // Фильтр по виду/фактуре (например: Все · Матовая · Глянцевая · Калька и тишью · Крафт)
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                orientation: ListView.Horizontal
+                spacing: 6
+                clip: true
+                model: root.builder.kindGroups
+                delegate: Chip {
+                    required property string modelData
+                    text: modelData
+                    implicitHeight: 32
+                    selected: colorRoot.groupFilter === modelData
+                    onClicked: colorRoot.groupFilter = modelData
+                }
+            }
+
+            Flickable {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentHeight: variantGrid.implicitHeight + 8
+                boundsBehavior: Flickable.StopAtBounds
+
+                GridLayout {
+                    id: variantGrid
+                    width: parent.width
+                    columns: 2
+                    rowSpacing: 10
+                    columnSpacing: 10
+
+                    Repeater {
+                        model: colorRoot.filteredColors
+                        delegate: Card {
+                            id: varCard
+                            required property var modelData
+                            readonly property bool chosen: root.builder.colorIndex === modelData.index
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 168
+                            selected: chosen
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 6
+
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 108
+
+                                    RoundedPhoto {
+                                        anchors.fill: parent
+                                        radius: 14
+                                        decodeWidth: 360
+                                        source: varCard.modelData.photo
+                                    }
+
+                                    // Плашка вида/фактуры поверх фото
+                                    Rectangle {
+                                        anchors { left: parent.left; bottom: parent.bottom; margins: 6 }
+                                        width: Math.min(parent.width - 12, kindText.implicitWidth + 14)
+                                        height: 20
+                                        radius: 10
+                                        color: "#ebffffff"
+                                        Text {
+                                            id: kindText
+                                            anchors.centerIn: parent
+                                            width: parent.width - 10
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: varCard.modelData.kind
+                                            color: Theme.ink
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    // Отметка выбранного варианта
+                                    Rectangle {
+                                        visible: varCard.chosen
+                                        anchors { right: parent.right; top: parent.top; margins: 6 }
+                                        width: 24; height: 24; radius: 12
+                                        color: Theme.brand
+                                        Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: 13; font.bold: true }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Rectangle {
+                                        width: 12; height: 12; radius: 6
+                                        color: varCard.modelData.color
+                                        border.color: Qt.darker(varCard.modelData.color, 1.3)
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: varCard.modelData.title
+                                        elide: Text.ElideRight
+                                        color: varCard.chosen ? Theme.brand : Theme.ink
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Цвет: " + varCard.modelData.name.toLowerCase()
+                                    elide: Text.ElideRight
+                                    color: Theme.muted
+                                    font.pixelSize: 11
+                                }
+                            }
+
+                            TapHandler { onTapped: root.builder.colorIndex = varCard.modelData.index }
+                        }
+                    }
+                }
+            }
         }
     }
 }

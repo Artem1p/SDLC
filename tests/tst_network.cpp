@@ -445,6 +445,33 @@ private slots:
         QCOMPARE(server->addFlower(QStringLiteral("Ромашка"), QStringLiteral("2"), false, photo(Qt::yellow), true), QString());
         QVERIFY(lastFlowerId() != poppy);
     }
+
+    void offlineChatQueuesUntilServerReconnects()
+    {
+        const int beforeMsgs = server->chats()[0].toMap().value("messages").toList().size();
+
+        // выключаем сервер: связи действительно нет
+        delete server;
+        server = nullptr;
+        shop->api()->reconnect();
+        QTRY_VERIFY_WITH_TIMEOUT(!shop->api()->online(), 5000);
+
+        // без связи оба сообщения сразу отправляются в чат локально и встают в очередь
+        QVERIFY(shop->sendChat(QStringLiteral("Добавьте открытку, пожалуйста"), QStringLiteral("Анна")));
+        QVERIFY(shop->sendChat(QStringLiteral("И ленту пудрового цвета"), QStringLiteral("Анна")));
+        QVERIFY(shop->chat().last().toMap().value("pending").toBool());
+
+        // сервер снова включается — сообщения автоматически доходят в том же порядке
+        server = new ShopServer(this);
+        QVERIFY(server->running());
+        shop->api()->reconnect();
+        QTRY_VERIFY_WITH_TIMEOUT(shop->api()->online(), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(server->chats()[0].toMap().value("messages").toList().size(), beforeMsgs + 2, 6000);
+        const QVariantList msgs = server->chats()[0].toMap().value("messages").toList();
+        QCOMPARE(msgs[msgs.size() - 2].toMap().value("text").toString(), QStringLiteral("Добавьте открытку, пожалуйста"));
+        QCOMPARE(msgs.last().toMap().value("text").toString(), QStringLiteral("И ленту пудрового цвета"));
+        QTRY_VERIFY_WITH_TIMEOUT(!shop->chat().last().toMap().value("pending").toBool(), 5000);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestNetwork)

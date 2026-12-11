@@ -141,9 +141,10 @@ void ApiClient::reconnect()
         return;
     }
     ping(m_url, [this](bool ok) {
-        if (!ok)
+        if (!ok) {
+            setOnline(false);
             discover();
-        else if (m_online)
+        } else if (m_online)
             emit connected();   // уже на связи — просто обновить данные
         else
             setOnline(true);

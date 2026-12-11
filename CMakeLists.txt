@@ -52,7 +52,8 @@ set_source_files_properties(qml/Theme.qml qml/Nav.qml qml/UserData.qml PROPERTIE
 # картинки букетов: цветы, слои упаковки во всех цветах, готовые букеты каталога
 # картинки упаковки; фото цветов загружает флорист в панели сервера
 file(GLOB FB_PICTURES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
-    resources/pack/*.png)
+    resources/pack/*.png
+    resources/pack/photos/*.jpg)
 
 qt_add_qml_module(FlowerBox
     URI FlowerBox

@@ -66,12 +66,14 @@ Shop::Shop(QObject* parent)
     connect(this, &Shop::favoritesChanged, this, &Shop::save);
     connect(this, &Shop::ordersChanged, this, &Shop::save);
     connect(this, &Shop::reviewsChanged, this, &Shop::save);
+    connect(this, &Shop::chatChanged, this, &Shop::save);
 
     // пока есть связь, раз в 4 секунды узнаём статусы заказов и новые сообщения флориста,
     // а каталог с ценами — примерно раз в полминуты
     m_poll.setInterval(4000);
     connect(&m_poll, &QTimer::timeout, this, [this] {
         refreshOrders();
+        flushPendingChat();
         refreshChat();
         if (++m_ticks % 8 == 0) {
             loadCatalog();
@@ -120,6 +122,8 @@ void Shop::load()
     }
     m_info = s.value("shop/info").toMap();
     m_userReviews = s.value("shop/reviews").toMap();
+    m_chat = s.value("shop/chat").toList();
+    m_pendingChat = s.value("shop/pendingChat").toList();
     m_cart->restore(s.value("shop/cart").toMap());
     emit favoritesChanged();
 }
@@ -134,7 +138,16 @@ void Shop::save() const
     s.setValue("shop/orders", m_orders);
     s.setValue("shop/nextOrder", m_nextOrder);
     s.setValue("shop/reviews", m_userReviews);
+    s.setValue("shop/chat", m_chat);
+    s.setValue("shop/pendingChat", m_pendingChat);
     s.setValue("shop/cart", m_cart->save());
+}
+
+QVariantList Shop::chat() const
+{
+    QVariantList all = m_chat;
+    all.append(m_pendingChat);
+    return all;
 }
 
 // ---------- сервер ----------
@@ -146,7 +159,10 @@ void Shop::onConnected()
     refreshInfo();
     checkSession();
     refreshOrders();
-    refreshChat();
+    if (!m_pendingChat.isEmpty())
+        flushPendingChat();
+    else
+        refreshChat();
 }
 
 // Контакты магазина и интервалы доставки; последние известные хранятся на телефоне
@@ -292,31 +308,76 @@ void Shop::refreshOrders()
 
 void Shop::refreshChat()
 {
+    if (m_flushingChat || !m_api.online())
+        return;
     m_api.get(QStringLiteral("/api/chat?client=%1&after=%2").arg(m_api.clientId()).arg(m_chatAfter), [this](bool ok, const QJsonObject& data) {
-        const QJsonArray list = data.value("messages").toArray();
-        if (!ok || list.isEmpty())
+        if (!ok || m_flushingChat)
             return;
+        const QJsonArray list = data.value("messages").toArray();
+        const bool wasSynced = m_chatSynced;
+        bool changed = false;
+        if (!m_chatSynced) {
+            m_chatSynced = true;
+            if (!m_chat.isEmpty()) {
+                m_chat.clear();
+                changed = true;
+            }
+        }
         for (const QJsonValue& v : list) {
             const QJsonObject m = v.toObject();
             m_chatAfter = std::max(m_chatAfter, m.value("id").toInt());
             m_chat << m.toVariantMap();
-            // ответ флориста показываем подсказкой, если чат сейчас не открыт
-            if (m.value("from").toString() == QLatin1String("florist") && m_chat.size() > list.size())
+            changed = true;
+            // ответ флориста показываем подсказкой, если это новое сообщение во время работы
+            if (wasSynced && m.value("from").toString() == QLatin1String("florist"))
                 emit notify(QStringLiteral("Флорист: ") + m.value("text").toString());
         }
-        emit chatChanged();
+        if (changed)
+            emit chatChanged();
     });
+}
+
+void Shop::flushPendingChat()
+{
+    if (m_flushingChat || m_pendingChat.isEmpty() || !m_api.online())
+        return;
+    m_flushingChat = true;
+    const QVariantMap item = m_pendingChat.first().toMap();
+    m_api.post(QStringLiteral("/api/chat"),
+               { { "client", m_api.clientId() },
+                 { "name", item.value("name").toString() },
+                 { "text", item.value("text").toString() } },
+               [this](bool ok, const QJsonObject&) {
+                   m_flushingChat = false;
+                   if (!ok)
+                       return;
+                   if (!m_pendingChat.isEmpty())
+                       m_pendingChat.removeFirst();
+                   if (!m_pendingChat.isEmpty()) {
+                       emit chatChanged();
+                       flushPendingChat();
+                   } else {
+                       refreshChat();
+                       emit chatChanged();
+                   }
+               });
 }
 
 bool Shop::sendChat(const QString& text, const QString& name)
 {
-    if (!m_api.online() || text.trimmed().isEmpty())
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty() || trimmed.size() > 1000)
         return false;
-    m_api.post(QStringLiteral("/api/chat"), { { "client", m_api.clientId() }, { "name", name }, { "text", text.trimmed() } },
-               [this](bool ok, const QJsonObject&) {
-                   if (ok)
-                       refreshChat();
-               });
+    m_pendingChat << QVariantMap {
+        { "from", QStringLiteral("client") },
+        { "text", trimmed },
+        { "name", name },
+        { "time", double(QDateTime::currentMSecsSinceEpoch()) },
+        { "pending", true }
+    };
+    emit chatChanged();
+    if (m_api.online())
+        flushPendingChat();
     return true;
 }
 
