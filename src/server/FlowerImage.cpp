@@ -168,7 +168,28 @@ Mask flowerMask(const QImage& img, int tolerance)
 {
     const int w = img.width(), h = img.height();
     const Model model = backgroundModel(img, tolerance);
-    const int shadow = std::min(70, tolerance * 3);
+
+    // Если фон на краях кадра идеально однородный (студийный цифровой белый #ffffff с шумом <= 2),
+    // уменьшаем порог до 6, чтобы светлые лепестки белых роз и лилий (RGB 238..248) не «съедались» как фон
+    std::vector<int> borderDiffs;
+    for (int y = 0; y < h; y += 6) {
+        for (int x = 0; x < w; x += 6) {
+            if (x < w * 0.03 || x > w * 0.97 || y < h * 0.03 || y > h * 0.97) {
+                double bg[3];
+                eval(model, double(x) / w, double(y) / h, bg);
+                borderDiffs.push_back(distance(img.pixel(x, y), bg));
+            }
+        }
+    }
+    int effTol = tolerance;
+    if (!borderDiffs.empty()) {
+        std::nth_element(borderDiffs.begin(), borderDiffs.begin() + borderDiffs.size() * 9 / 10, borderDiffs.end());
+        const int p90 = borderDiffs[borderDiffs.size() * 9 / 10];
+        if (p90 <= 2)
+            effTol = std::min(tolerance, 6);
+    }
+
+    const int shadow = std::min(70, effTol * 3);
     Mask mask(size_t(w) * h);
     for (int y = 0; y < h; ++y) {
         const QRgb* line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
@@ -176,7 +197,7 @@ Mask flowerMask(const QImage& img, int tolerance)
             double bg[3];
             eval(model, double(x) / w, double(y) / h, bg);
             const QRgb c = line[x];
-            bool back = distance(c, bg) <= tolerance;
+            bool back = distance(c, bg) <= effTol;
             if (!back) {
                 // тень на фоне: темнее фона, но того же оттенка
                 const double v[3] = { double(qRed(c)), double(qGreen(c)), double(qBlue(c)) };
@@ -202,9 +223,9 @@ Mask flowerMask(const QImage& img, int tolerance)
             for (int i : area)
                 mask[i] = 0;
     });
-    // маленькие «дырки» внутри цветка — блики на лепестках, а не фон
+    // «дырки» внутри бутона — яркие блики на белых лепестках, а не внешний фон
     components(mask, w, h, 0, [&](const std::vector<int>& area, bool border) {
-        if (!border && area.size() < mask.size() / 1500)
+        if (!border && area.size() < mask.size() / 25)
             for (int i : area)
                 mask[i] = 255;
     });

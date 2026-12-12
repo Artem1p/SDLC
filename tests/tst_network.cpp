@@ -479,9 +479,12 @@ private slots:
         server->setPackEnabled(QStringLiteral("box"), true);
         server->setColorEnabled(0, true);
 
-        const QString realRose1 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_розовая.jpg");
+        const QString realRose0 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_красная.jpg");
+        const QString realRose1 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_пионовидная.jpg");
         const QString realRose2 = QStringLiteral("D:/УЧЕБА/ЖЦРПО/zhr/laba1zhr/SDLC/фото цветов/роза_белая.jpg");
-        if (QFileInfo::exists(realRose1) && QFileInfo::exists(realRose2)) {
+        if (QFileInfo::exists(realRose0) && QFileInfo::exists(realRose1) && QFileInfo::exists(realRose2)) {
+            QCOMPARE(server->addFlower(QStringLiteral("Роза красная"), QStringLiteral("8"), false,
+                                       QUrl::fromLocalFile(realRose0).toString(), true), QString());
             QCOMPARE(server->addFlower(QStringLiteral("Роза пионовидная"), QStringLiteral("9"), false,
                                        QUrl::fromLocalFile(realRose1).toString(), true), QString());
             QCOMPARE(server->addFlower(QStringLiteral("Роза сливочная"), QStringLiteral("8"), false,
@@ -491,19 +494,24 @@ private slots:
         shop->api()->reconnect();
         QTRY_VERIFY_WITH_TIMEOUT(shop->builder()->packs().contains(QStringLiteral("box")), 5000);
         const int totalRows = shop->builder()->flowers()->rowCount();
-        QVERIFY(totalRows >= 2);
-        // ждём загрузки вырезанных PNG с сервера на клиент
+        QVERIFY(totalRows >= 3);
         const QString lastId = shop->builder()->flowers()->items().last().id;
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(QUrl(fb::spriteUrl(lastId)).toLocalFile()), 5000);
 
         shop->builder()->reset();
         FlowerListModel* fl = shop->builder()->flowers();
-        fl->setCount(totalRows - 2, 9);
-        fl->setCount(totalRows - 1, 6);
+        fl->setCount(totalRows - 3, 6);
+        fl->setCount(totalRows - 2, 5);
+        fl->setCount(totalRows - 1, 4);
 
-        for (const QPair<QString, int>& cfg : { qMakePair(QStringLiteral("basket"), 3),
-                                                qMakePair(QStringLiteral("box"), 1),
-                                                qMakePair(QStringLiteral("paper"), 1) }) {
+        for (const QPair<QString, int>& cfg : {
+                 qMakePair(QStringLiteral("paper"), 1),
+                 qMakePair(QStringLiteral("paper"), 7),
+                 qMakePair(QStringLiteral("box"), 1),
+                 qMakePair(QStringLiteral("box"), 2),
+                 qMakePair(QStringLiteral("basket"), 0),
+                 qMakePair(QStringLiteral("basket"), 3),
+             }) {
             shop->builder()->setPack(cfg.first);
             shop->builder()->setColorIndex(cfg.second);
             const QString url = shop->builder()->generatePhoto();
